@@ -476,7 +476,7 @@
                 <option value="race" selected>Race / whole file</option>
                 <option value="laps">Lap-based test (selected laps only)</option>
               </select>
-              <div class="helper">Wind is assumed roughly constant over the test.</div>
+              <div class="helper"><strong>Out-and-back</strong> (same flat road both ways, within half an hour): the wind is solved from the file, and the wind box is not used for that number. Every second on that road counts, so for a test with warm-up laps use lap mode. In lap mode, tick an out lap and a back lap together. A lap that goes both ways is solved on its own (marked <sup>w</sup>).<br><strong>Loop or circle:</strong> the wind cannot be solved, but over whole laps it mostly evens out. Use whole laps.<br><strong>One way only:</strong> the wind cannot be solved and the result uses the wind you enter. 1 m/s (3.6 km/h) of wind along the road moves CdA by about 0.04, so test in calm air or ride back the same way.</div>
 
               <div class="label__row" style="margin-top: 14px;">
                 <label class="label__calc">Smoothing window</label>
@@ -703,7 +703,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2"></script>
   <script src="assets/cda-bundle.js"></script>
-  <script src="assets/cda-fit.js"></script>
+  <script src="assets/cda-fit.js?v=20261126a"></script>
 
 </body>
 </html>

@@ -150,7 +150,7 @@ function calculateResult() {
     `${(inp.pressurePa / 100).toFixed(1)} hPa`;
 }
 
-document.addEventListener("DOMContentLoaded", function() {
+function _cdaInit() {
   resetValues();
 
   const fitInput = document.getElementById("fitFileInput");
@@ -160,9 +160,17 @@ document.addEventListener("DOMContentLoaded", function() {
 
   const modeSel = document.getElementById("analysisMode");
   if (modeSel) {
-    modeSel.addEventListener("change", syncLapCheckboxMode);
+    modeSel.addEventListener("change", () => syncLapCheckboxMode(true));
   }
-});
+}
+// A page that loads this script after the document is ready (new.yousuli.co
+// loads it with Next's afterInteractive) never gets DOMContentLoaded, so the
+// FIT upload was never wired there. Run now in that case.
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", _cdaInit);
+} else {
+  _cdaInit();
+}
 
 function resetValues() {
   document.getElementById("unit").value = "metric";
@@ -326,7 +334,15 @@ function normaliseRecord(r) {
   const gibliWind = toNumber(r.gibli_cda_relative_windspeed_mps) ?? null;
   const gibliYaw  = toNumber(r.gibli_cda_yaw_degs) ?? null;
 
+  // Position, for the out-and-back wind solve. fit-file-parser gives
+  // degrees; a raw FIT value in semicircles is converted.
+  let lat = toNumber(r.position_lat), lng = toNumber(r.position_long);
+  if (lat != null && Math.abs(lat) > 180) lat *= 180 / 2147483648;
+  if (lng != null && Math.abs(lng) > 180) lng *= 180 / 2147483648;
+
   return {
+    lat: lat,
+    lng: lng,
     t: ts,
     distance: dist,
     speed: speed,
@@ -516,13 +532,22 @@ function normaliseFitDataFromFitParser(data) {
           index: idx,
           displayIndex: idx + 1,
           use: true,
+          // Laps whose time window matched no records used to be DROPPED
+          // here, so the table showed fewer laps than the head unit and
+          // the numbering drifted from what the athlete saw. Keep them as
+          // display-only rows instead (no checkbox → the compute and
+          // export paths, which select via checkboxes, ignore them).
+          usable: lapRecs.length > 0,
           totalDistance,
           totalTimerTime,
           avgSpeed,
           avgPower,
           records: lapRecs
         };
-      }).filter(l => l.records.length > 0);
+      });
+      // If NO lap matched any records, fall through to the synthetic
+      // whole-file lap exactly as before.
+      if (!laps.some(l => l.usable)) laps = [];
     }
 
     // Fallback: single synthetic lap
@@ -567,7 +592,21 @@ function normaliseFitDataFromFitParser(data) {
 }
 
 // Compute median CdA for a single lap's records
+// Per-lap CdA: the wind-solved value when the lap itself rides both ways of
+// an out-and-back, otherwise the median of its seconds.
+function computeLapCdAInfo(lapRecords, env, cfg) {
+  const solved = solvedCdA(solveOutAndBackWind(collectWindSamples(lapRecords, env, cfg)));
+  if (solved != null) return { value: solved, solved: true };
+  const med = computeLapMedianOnly(lapRecords, env, cfg);
+  return med == null ? null : { value: med, solved: false };
+}
+
 function computeLapMedianCdA(lapRecords, env, cfg) {
+  const info = computeLapCdAInfo(lapRecords, env, cfg);
+  return info ? info.value : null;
+}
+
+function computeLapMedianOnly(lapRecords, env, cfg) {
   const cdas = [];
   for (let i = 0; i < lapRecords.length; i++) {
     const rec = lapRecords[i];
@@ -627,10 +666,17 @@ function renderLapTable(laps, env, cfg, preserveChecks) {
     const distKm = lap.totalDistance != null ? (lap.totalDistance / 1000) : null;
     const timeMin = lap.totalTimerTime != null ? (lap.totalTimerTime / 60) : null;
 
-    // Use saved state if available, otherwise fall back to default heuristic
+    // Use saved state if available, otherwise fall back to a default that
+    // depends on the analysis mode: in race mode the checkboxes are forced
+    // on anyway, but in lap-select mode NOTHING is pre-ticked — the coach
+    // opts laps in, instead of hunting for pre-guessed ticks to remove.
+    const modeEl = document.getElementById("analysisMode");
+    const lapSelectMode = modeEl && modeEl.value === "laps";
     let isChecked;
     if (preserveChecks && (String(lap.index) in savedChecks)) {
       isChecked = savedChecks[String(lap.index)];
+    } else if (lapSelectMode) {
+      isChecked = false;
     } else {
       isChecked = !maxDist || (lap.totalDistance && lap.totalDistance > 0.3 * maxDist);
     }
@@ -646,15 +692,23 @@ function renderLapTable(laps, env, cfg, preserveChecks) {
     let lapCdaStr = "\u2013";
     let lapGhibliStr = "\u2013";
     if (env && cfg && lap.records && lap.records.length) {
-      const med = computeLapMedianCdA(lap.records, env, cfg);
-      if (med != null) lapCdaStr = med.toFixed(3);
+      const info = computeLapCdAInfo(lap.records, env, cfg);
+      if (info != null) {
+        lapCdaStr = info.solved
+          ? `<span title="Wind solved: this lap rides both ways of an out-and-back">${info.value.toFixed(3)}<sup>w</sup></span>`
+          : info.value.toFixed(3);
+      }
       const gMed = computeLapGhibliMedianCdA(lap.records, cfg);
       if (gMed != null) lapGhibliStr = `<span style="color:#16a34a;font-weight:600;">${gMed.toFixed(3)}</span>`;
     }
 
+    const unusable = lap.usable === false;
+    if (unusable) tr.style.opacity = "0.55";
     tr.innerHTML = `
       <td>${lap.displayIndex}</td>
-      <td><input type="checkbox" class="lap-use" data-lap-index="${lap.index}" ${isChecked ? "checked" : ""}></td>
+      <td>${unusable
+            ? '<span title="No usable samples in this lap\u2019s time window \u2014 shown for completeness, cannot be selected.">\u2013</span>'
+            : `<input type="checkbox" class="lap-use" data-lap-index="${lap.index}" ${isChecked ? "checked" : ""}>`}</td>
       <td>${distKm != null ? distKm.toFixed(2) : "\u2013"}</td>
       <td>${timeMin != null ? timeMin.toFixed(1) : "\u2013"}</td>
       <td>${lapSpeedKmh != null && isFinite(lapSpeedKmh) ? lapSpeedKmh.toFixed(1) + " km/h" : "\u2013"}</td>
@@ -666,8 +720,12 @@ function renderLapTable(laps, env, cfg, preserveChecks) {
   });
 }
 
-/** Force all laps checked + disabled in race mode; re-enable in lap mode */
-function syncLapCheckboxMode() {
+/** Force all laps checked + disabled in race mode; re-enable in lap mode.
+ *  fromModeChange is true only for a user-initiated mode switch: switching
+ *  INTO lap-select clears every tick so the coach opts laps in from a clean
+ *  slate. Render-time re-syncs pass nothing, so recalculations never wipe a
+ *  manual selection. */
+function syncLapCheckboxMode(fromModeChange) {
   const modeSel = document.getElementById("analysisMode");
   if (!modeSel) return;
   const mode = modeSel.value;
@@ -678,6 +736,7 @@ function syncLapCheckboxMode() {
       cb.disabled = true;
     } else {
       cb.disabled = false;
+      if (fromModeChange === true) cb.checked = false;
     }
   });
 }
@@ -779,6 +838,8 @@ function runFitAnalysis() {
   const smoothed = smoothRecords(records, smoothSec);
 
   const analysis = analyseCdAFromRecords(smoothed, env, config);
+  analysis.wholeFile = mode !== "laps";
+  analysis.lapCount = currentFitData.laps.length;
   lastAnalysis = analysis;   // store for CSV export
   renderFitAnalysis(analysis, summaryEl, statsTable, statsBody);
   statusEl.textContent =
@@ -850,6 +911,237 @@ function computeCdAForRecord(rec, prevRec, env) {
   return pAero / denom;
 }
 
+// ── Out-and-back wind solve ────────────────────────────────────────────
+// A fixed wind (default 0) cannot cancel a real one: every second ridden
+// with the wind behind reads low, every second into it reads high, and the
+// median of the two piles leans to the headwind side by more the stronger
+// the wind. On an out-and-back the two directions see the same wind with
+// opposite sign, so it can be solved: find the along-road wind w for which
+// both directions give the same CdA. Energy sums, not medians:
+//   CdA_A(w) = Σ P_aero / Σ ½ρ(v − w)²v   (direction A, w = tailwind for A)
+//   CdA_B(w) = Σ P_aero / Σ ½ρ(v + w)²v
+// P_aero is wheel power minus rolling, climbing and acceleration, so the
+// grade and speed changes of a pass cancel over the pass.
+// minCover: share of ALL fast samples that must sit in the two cones; a
+// loop spreads its headings (a circle scores ~0.4, the dam test 0.73).
+// Altimeter drift: a barometric altimeter creeps with weather and heat, so
+// it adds a false climb with the SAME sign in both directions. The real road
+// climbs one way exactly as much as it drops the other way, so the climb is
+// set equal and opposite: road grade = (gA − gB) / 2, and the common part
+// (gA + gB) / 2 is drift. maxDriftGrade: a common part above 0.3 % (3 m per
+// km) is not drift; the two groups are probably not the same road, so the
+// heights are used as recorded.
+// Same road / same hour / flat (as the Grepiac ride page, 26 Nov 2026):
+//   sameRoadM, sameRoadKeep: a second counts only if the other direction
+//     passed within 40 m; at least 40 % of each direction must survive.
+//     Out on one road and home on another solved to nonsense (0.296 → 0.445).
+//   maxApartMin: the two directions' mean times within 30 min, or the wind
+//     may have changed between them.
+//   minFlatShare: at least 70 % of the seconds at |grade| ≤ 1 %. On a
+//     rolling road the slow climbs drop out (< 24 km/h) and the fast
+//     descents stay, so the climbs no longer cancel and the drift step
+//     throws away real climbing.
+const WIND_SOLVE = { minKmh: 24, halfWindowS: 5, coneDeg: 35, minPerSide: 60, minShare: 0.25, minCover: 0.6, maxDriftGrade: 0.003,
+                     sameRoadM: 40, sameRoadKeep: 0.4, maxApartMin: 30, minFlatShare: 0.7 };
+
+function _bearingDeg(a, b) {
+  const la1 = a.lat * Math.PI / 180, la2 = b.lat * Math.PI / 180;
+  const dLo = (b.lng - a.lng) * Math.PI / 180;
+  const y = Math.sin(dLo) * Math.cos(la2);
+  const x = Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(dLo);
+  return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+}
+
+function windSolveSample(records, i, prevRec, env) {
+  const rec = records[i];
+  if (rec.speed == null || rec.speed * 3.6 < WIND_SOLVE.minKmh || rec.t == null) return null;
+  // Heading over ±5 records, only when they are close in time (a lap-mode
+  // record list jumps between laps).
+  const a = records[Math.max(0, i - WIND_SOLVE.halfWindowS)];
+  const b = records[Math.min(records.length - 1, i + WIND_SOLVE.halfWindowS)];
+  if (!a || !b || a.lat == null || b.lat == null || a.lng == null || b.lng == null) return null;
+  if (!a.t || !b.t || Math.abs(b.t - a.t) > 4000 * WIND_SOLVE.halfWindowS) return null;
+  if (a.lat === b.lat && a.lng === b.lng) return null;
+  const v = rec.speed;
+  const grade = rec.grade || 0;
+  const cosT = 1 / Math.sqrt(1 + grade * grade);
+  const sinT = grade * cosT;
+  let pK = 0;
+  if (prevRec && prevRec.speed != null && prevRec.t) {
+    const dt = (rec.t - prevRec.t) / 1000;
+    if (dt > 0 && dt < 5) pK = 0.5 * env.totalMass * (env.kineticMassFactor || 1.04) * (v * v - prevRec.speed * prevRec.speed) / dt;
+  }
+  const mg = env.g * env.totalMass;
+  const climbW = mg * sinT * v;
+  const pAero = env.powerAtWheelFactor * rec.power
+    - mg * env.crr * cosT * v
+    - climbW - pK;
+  let rho = env.rho;
+  if (rec.altitude != null && isFinite(rec.altitude) && !env.pressureOverride) {
+    rho = computeAirDensity(rec.altitude, env.tempC, env.rhPct, 0).rho;
+  }
+  // vz = climb rate (m/s); climbW lets the solve swap in the drift-free climb.
+  const lat = rec.lat != null ? rec.lat : (a.lat + b.lat) / 2;
+  const lng = rec.lng != null ? rec.lng : (a.lng + b.lng) / 2;
+  return { bearing: _bearingDeg(a, b), v, pAero, rho, climbW, vz: sinT * v, mg,
+           lat, lng, t: +rec.t, grade };
+}
+
+function collectWindSamples(records, env, cfg) {
+  const out = [];
+  for (let i = 0; i < records.length; i++) {
+    if (!isUsableRecord(records[i], cfg)) continue;
+    const x = windSolveSample(records, i, i > 0 ? records[i - 1] : null, env);
+    if (x) out.push(x);
+  }
+  return out;
+}
+
+// A solved result, or null when the solve does not apply / failed.
+function solvedCdA(ws) {
+  return (ws && !ws.failed && isFinite(ws.cda)) ? ws.cda : null;
+}
+
+// Road axis (mean of doubled bearings, so 280° and 100° agree) and the
+// samples inside the two ±coneDeg cones along it.
+function _splitCones(samples) {
+  let c2 = 0, s2 = 0;
+  samples.forEach(x => { const r = 2 * x.bearing * Math.PI / 180; c2 += Math.cos(r); s2 += Math.sin(r); });
+  const axis = ((Math.atan2(s2, c2) * 180 / Math.PI) / 2 + 360) % 360;
+  const off = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+  const A = samples.filter(x => off(x.bearing, axis) <= WIND_SOLVE.coneDeg);
+  const B = samples.filter(x => off(x.bearing, axis + 180) <= WIND_SOLVE.coneDeg);
+  return { axis, A, B };
+}
+
+// Route shape, for the note shown when the wind is NOT solved:
+//   "loop"     headings spread round (a circle, a square, a mixed route):
+//              the wind cannot be solved, but over whole laps it mostly
+//              evens out (a circle at 4 m/s read 0.233 for a true 0.230).
+//   "one_way"  nearly all of it one direction on one line: no second
+//              direction to solve against, so the result rests on the wind
+//              typed in. perMs = CdA change per 1 m/s of along-road wind
+//              (a one-way test in 2 m/s read 0.16 / 0.33 for 0.230).
+//   "out_and_back" both ways: the solve applies (or failed on its own).
+//   "too_few"  not enough fast samples to say.
+function describeHeadings(samples) {
+  if (!samples || samples.length < 2 * WIND_SOLVE.minPerSide) return { shape: "too_few" };
+  const { axis, A, B } = _splitCones(samples);
+  const both = A.length + B.length;
+  if (both / samples.length < WIND_SOLVE.minCover) return { shape: "loop", cover: both / samples.length };
+  const small = Math.min(A.length, B.length);
+  if (small < WIND_SOLVE.minPerSide || small / both < WIND_SOLVE.minShare) {
+    const main = A.length >= B.length ? A : B;
+    const p = main.reduce((t, x) => t + x.pAero, 0);
+    const drag = w => main.reduce((t, x) => { const u = x.v - w; return t + 0.5 * x.rho * u * Math.abs(u) * x.v; }, 0);
+    const perMs = (p > 0 && drag(1) > 0 && drag(-1) > 0) ? Math.abs(p / drag(1) - p / drag(-1)) / 2 : null;
+    return { shape: "one_way", perMs, bearing: main === A ? axis : (axis + 180) % 360 };
+  }
+  return { shape: "out_and_back" };
+}
+
+// Keep the seconds of each direction that pass within `m` metres of a
+// second of the other direction (grid of m-sized cells, 3×3 lookup).
+function _sameRoad(A, B, m) {
+  const ref = A[0];
+  const kx = 111320 * Math.cos(ref.lat * Math.PI / 180), ky = 111320;
+  const xy = s => [(s.lng - ref.lng) * kx, (s.lat - ref.lat) * ky];
+  const grid = new Map();
+  const key = (i, j) => i + "," + j;
+  B.forEach((s, k) => {
+    const [x, y] = xy(s); const i = Math.floor(x / m), j = Math.floor(y / m);
+    const c = key(i, j); if (!grid.has(c)) grid.set(c, []); grid.get(c).push([x, y, k]);
+  });
+  const keepB = new Uint8Array(B.length);
+  const keptA = A.filter(s => {
+    const [x, y] = xy(s); const i = Math.floor(x / m), j = Math.floor(y / m);
+    let hit = false;
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+      const cell = grid.get(key(i + di, j + dj)); if (!cell) continue;
+      for (const [bx, by, k] of cell) if ((bx - x) ** 2 + (by - y) ** 2 <= m * m) { keepB[k] = 1; hit = true; }
+    }
+    return hit;
+  });
+  return { A: keptA, B: B.filter((_, k) => keepB[k]) };
+}
+
+function solveOutAndBackWind(samples) {
+  if (!samples || samples.length < 2 * WIND_SOLVE.minPerSide) return null;
+  const split = _splitCones(samples);
+  const axis = split.axis;
+  let A = split.A, B = split.B;
+  let both = A.length + B.length;
+  if (A.length < WIND_SOLVE.minPerSide || B.length < WIND_SOLVE.minPerSide) return null;
+  if (A.length / both < WIND_SOLVE.minShare || B.length / both < WIND_SOLVE.minShare) return null;
+  if (both / samples.length < WIND_SOLVE.minCover) return null;
+  // Same road: both ways along one line, not out on one road and back on another.
+  const onRoad = _sameRoad(A, B, WIND_SOLVE.sameRoadM);
+  const fail = reason => ({ failed: reason, nA: A.length, nB: B.length });
+  if (onRoad.A.length < WIND_SOLVE.sameRoadKeep * A.length || onRoad.B.length < WIND_SOLVE.sameRoadKeep * B.length) return fail("other_road");
+  A = onRoad.A; B = onRoad.B; both = A.length + B.length;
+  if (A.length < WIND_SOLVE.minPerSide || B.length < WIND_SOLVE.minPerSide ||
+      A.length / both < WIND_SOLVE.minShare || B.length / both < WIND_SOLVE.minShare) return fail("other_road");
+  // Same hour: the wind must be the same wind both ways.
+  const meanT = L => L.reduce((t, x) => t + x.t, 0) / L.length;
+  if (isFinite(meanT(A)) && isFinite(meanT(B)) && Math.abs(meanT(A) - meanT(B)) > WIND_SOLVE.maxApartMin * 60000) return fail("time_apart");
+  // Flat: see WIND_SOLVE.
+  const flat = A.concat(B).filter(x => Math.abs(x.grade || 0) <= 0.01).length;
+  if (flat / both < WIND_SOLVE.minFlatShare) return fail("rolling");
+  const sum = (L, fn) => L.reduce((t, x) => t + fn(x), 0);
+  let pA = sum(A, x => x.pAero), pB = sum(B, x => x.pAero);
+  // Altimeter drift (see WIND_SOLVE). Grades are distance-weighted, so the
+  // two groups may hold different numbers of samples.
+  const dA = sum(A, x => x.v), dB = sum(B, x => x.v);
+  const gA = dA > 0 ? sum(A, x => x.vz) / dA : 0;
+  const gB = dB > 0 ? sum(B, x => x.vz) / dB : 0;
+  const common = (gA + gB) / 2, road = (gA - gB) / 2;
+  const drift = { applied: false, falseClimbM: common * (dA + dB), roadGrade: road, commonGrade: common };
+  if (Math.abs(common) <= WIND_SOLVE.maxDriftGrade) {
+    const mg = A[0].mg;
+    pA += sum(A, x => x.climbW) - mg * road * dA;
+    pB += sum(B, x => x.climbW) + mg * road * dB;
+    drift.applied = true;
+  }
+  if (pA <= 0 || pB <= 0) return { failed: "no_power", nA: A.length, nB: B.length };
+  // Signed drag, (v − w)|v − w|: a tailwind faster than the rider pushes.
+  // Coming out of a turn with a strong wind behind, a few samples are.
+  const dragA = w => A.reduce((t, x) => { const u = x.v - w; return t + 0.5 * x.rho * u * Math.abs(u) * x.v; }, 0);
+  const dragB = w => B.reduce((t, x) => { const u = x.v + w; return t + 0.5 * x.rho * u * Math.abs(u) * x.v; }, 0);
+  const cdaA = w => pA / dragA(w);
+  const cdaB = w => pB / dragB(w);
+  // CdA_A = CdA_B  <=>  f(w) = pA·dragB(w) − pB·dragA(w) = 0; f rises with w.
+  const f = w => pA * dragB(w) - pB * dragA(w);
+  let vMax = 0;
+  for (const x of A) if (x.v > vMax) vMax = x.v;
+  for (const x of B) if (x.v > vMax) vMax = x.v;
+  let lo = -vMax, hi = vMax;
+  if (f(lo) > 0 || f(hi) < 0) {
+    return { failed: "no_crossing", nA: A.length, nB: B.length };   // both ways ridden, no wind fits
+  }
+  for (let k = 0; k < 60; k++) {
+    const mid = (lo + hi) / 2;
+    if (f(mid) < 0) lo = mid; else hi = mid;
+  }
+  const w = (lo + hi) / 2;
+  if (!(dragA(w) > 0) || !(dragB(w) > 0)) return { failed: "no_crossing", nA: A.length, nB: B.length };
+  // Report the wind as blowing TOWARDS the tailwind direction.
+  const tailBearing = w >= 0 ? axis : (axis + 180) % 360;
+  return {
+    cda: (cdaA(w) + cdaB(w)) / 2,
+    windMs: Math.abs(w),
+    tailwindBearing: tailBearing,
+    axis: axis,
+    nA: A.length, nB: B.length,
+    cdaNoWindA: cdaA(0), cdaNoWindB: cdaB(0),
+    drift: drift
+  };
+}
+
+function _compass(deg) {
+  const n = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  return n[Math.round(((deg % 360) + 360) % 360 / 45) % 8];
+}
+
 function analyseCdAFromRecords(records, env, cfg) {
   const cdasAll      = [];
   const raceFlat     = [];
@@ -862,6 +1154,11 @@ function analyseCdAFromRecords(records, env, cfg) {
   const gibliCdaAll    = [];
   const gibliRaceFlat  = [];
   let hasGhibli = false;
+
+  // Out-and-back wind solve (Fred, 25 Nov 2026: the median of seconds with
+  // one fixed wind read 0.24-0.26 on a 0.223-0.233 test and ranked two
+  // suits the wrong way round, because the wind changed between them).
+  const windSamples = [];
 
   // Power breakdown accumulators
   let sumPTotal = 0, sumPRoll = 0, sumPClimb = 0, sumPKinetic = 0, sumPAero = 0;
@@ -878,6 +1175,8 @@ function analyseCdAFromRecords(records, env, cfg) {
 
     const prevRec = (i > 0) ? records[i - 1] : null;   // FIX #5
     const cda = computeCdAForRecord(rec, prevRec, env);
+    const windSample = windSolveSample(records, i, prevRec, env);
+    if (windSample) windSamples.push(windSample);
 
     const v_kmh   = rec.speed * 3.6;
     const grade   = rec.grade || 0;
@@ -978,6 +1277,7 @@ function analyseCdAFromRecords(records, env, cfg) {
   const raceHigh30 = summariseHighSpeed(raceFlat, 30);
   const raceHigh35 = summariseHighSpeed(raceFlat, 35);
   const raceHigh40 = summariseHighSpeed(raceFlat, 40);
+  const raceHigh45 = summariseHighSpeed(raceFlat, 45);
   const climbHigh  = summariseHighSpeed(climbRelaxed, 24);
 
   // Power breakdown averages
@@ -1012,6 +1312,8 @@ function analyseCdAFromRecords(records, env, cfg) {
 
   return {
     countAll: cdasAll.length,
+    windSolve: solveOutAndBackWind(windSamples),
+    headingShape: describeHeadings(windSamples),
     allSummary,
     raceSummary,
     climbSummary,
@@ -1020,6 +1322,7 @@ function analyseCdAFromRecords(records, env, cfg) {
     raceHigh30,
     raceHigh35,
     raceHigh40,
+    raceHigh45,
     climbHigh,
     points,
     powerBreakdown,
@@ -1047,7 +1350,10 @@ function renderFitAnalysis(a, summaryEl, statsTable, statsBody) {
     return;
   }
 
-  const estRace  = a.raceHigh24.median ?? a.raceSummary.median;
+  const medianRace = a.raceHigh24.median ?? a.raceSummary.median;
+  const ws = (a.windSolve && !a.windSolve.failed) ? a.windSolve : null;
+  const wsFailed = (a.windSolve && a.windSolve.failed) ? a.windSolve : null;
+  const estRace  = ws ? ws.cda : medianRace;
   const estClimb = a.climbHigh.median  ?? a.climbSummary.median;
 
   // Data quality badge
@@ -1062,8 +1368,48 @@ function renderFitAnalysis(a, summaryEl, statsTable, statsBody) {
       `${qLabel} (${qs}/100)</span>`;
   }
 
-  let html =
-    `Estimated <strong>racing CdA</strong> (flat, \u226524 km/h where available): <strong>${fmt(estRace, 3)}</strong>${qualityBadge}<br>` +
+  let html = ws
+    ? `Estimated <strong>racing CdA</strong> (two opposite directions, wind solved): <strong>${fmt(estRace, 3)}</strong><br>` +
+      `<span style="font-size:0.9em;color:#555;">Wind along the road \u2248 ${fmt(ws.windMs, 1)} m/s (${fmt(ws.windMs * 3.6, 1)} km/h), ` +
+      `behind you riding ${_compass(ws.tailwindBearing)} (${fmt(ws.tailwindBearing, 0)}\u00b0). ` +
+      `${ws.nA} + ${ws.nB} samples at \u226524 km/h, one group each way. ` +
+      (ws.drift
+        ? (ws.drift.applied
+            ? `Altimeter drift removed: ${fmt(Math.abs(ws.drift.falseClimbM), 1)} m of false ${ws.drift.falseClimbM >= 0 ? "climb" : "drop"}; ` +
+              (Math.abs(ws.drift.roadGrade) < 0.0005
+                ? `the road itself is flat (under 0.05 %). `
+                : `the road itself climbs ${fmt(Math.abs(ws.drift.roadGrade) * 100, 2)} % one way. `)
+            : `The two directions do not climb equal and opposite (${fmt(ws.drift.commonGrade * 100, 2)} % apart), ` +
+              `so they may not be the same road; heights used as recorded. `)
+        : "") +
+      `Without the wind solve, the median of seconds reads ${fmt(medianRace, 3)}${qualityBadge}` +
+      `${Math.abs(getEnvParamsForSamples().windMs) > 0.05 ? " (the wind you entered is not used for the solved value)" : ""}. ` +
+      `Weight and Crr still matter: a wrong Crr moves this value as much as the median.</span><br>` +
+      (a.wholeFile && a.lapCount > 1
+        ? `<span style="font-size:0.85em;color:#b9770e;font-style:italic;">Whole file: every second on this road counts, whatever your position. ` +
+          `If you warmed up, cooled down or sat up on it, switch to lap mode and tick only the test laps.</span><br>`
+        : "")
+    : `Estimated <strong>racing CdA</strong> (flat, \u226524 km/h where available): <strong>${fmt(estRace, 3)}</strong>${qualityBadge}<br>` +
+      (wsFailed
+        ? `<span style="font-size:0.85em;color:#c0392b;font-style:italic;">\u26a0 ` +
+          ({
+            other_road: `This ride goes both ways, but not along the same road (under ${Math.round(WIND_SOLVE.sameRoadKeep * 100)} % of each direction passes within ${WIND_SOLVE.sameRoadM} m of the other), so the wind is not solved.`,
+            time_apart: `The two directions were ridden more than ${WIND_SOLVE.maxApartMin} minutes apart, so the wind may have changed between them; it is not solved.`,
+            rolling: `Under ${Math.round(WIND_SOLVE.minFlatShare * 100)} % of the out-and-back seconds are flat (within \u00b11 %), so the wind is not solved: on a rolling road the slow climbs drop out and the climbing no longer cancels.`
+          }[wsFailed.failed] || `This ride goes both ways along one road, but no steady wind fits the two directions (${wsFailed.nA} + ${wsFailed.nB} samples).`) +
+          ` The value above is the median of seconds; it assumes the wind you entered and can be far off in strong or gusty wind.</span><br>`
+        : (a.headingShape && a.headingShape.shape === "one_way")
+          ? `<span style="font-size:0.85em;color:#c0392b;font-style:italic;">⚠ This ride goes one way only (riding ${_compass(a.headingShape.bearing)}), so the wind cannot be solved. ` +
+            `The value assumes the wind you entered` +
+            (a.headingShape.perMs != null
+              ? `; each 1 m/s (3.6 km/h) of wind along the road moves it by about ${fmt(a.headingShape.perMs, 3)}`
+              : "") +
+            `. Test in calm air, or ride back along the same road.</span><br>`
+          : (a.headingShape && a.headingShape.shape === "loop")
+            ? `<span style="font-size:0.85em;color:#555;font-style:italic;">Loop or mixed route: the wind cannot be solved, but over whole laps it mostly evens out. ` +
+              `Use whole laps and a calm day; a gusty or changing wind still shows up.</span><br>`
+            : "");
+  html +=
     `Estimated <strong>climbing / relaxed CdA</strong>: <strong>${fmt(estClimb, 3)}</strong><br>` +
     `<span style="font-size:0.9em;color:#555;">${a.countAll} samples used after filtering. ` +
     `Race flat: ${a.raceSummary.n}, transition: ${a.transSummary.n}, climb: ${a.climbSummary.n}.</span>`;
@@ -1149,17 +1495,20 @@ function renderFitAnalysis(a, summaryEl, statsTable, statsBody) {
 
   summaryEl.innerHTML = html;
 
-  const rows = [
+  const rows = [];
+  if (ws) rows.push({ label: "Wind-solved (energy, both directions)", s: { n: ws.nA + ws.nB, median: ws.cda, p25: null, p75: null }, note: `not a median; wind ${fmt(ws.windMs, 1)} m/s along the road` });
+  rows.push(
     { label: "All usable",                 s: a.allSummary,    note: "all grades" },
     { label: "Race / flat",               s: a.raceSummary,   note: "|grade| \u2264 1%" },
     { label: "Race / flat, \u226524 km/h",     s: a.raceHigh24,    note: "subset of race" },
     { label: "Race / flat, \u226530 km/h",     s: a.raceHigh30,    note: "subset of race" },
     { label: "Race / flat, \u226535 km/h",     s: a.raceHigh35,    note: "subset of race" },
     { label: "Race / flat, \u226540 km/h",     s: a.raceHigh40,    note: "subset of race" },
+    { label: "Race / flat, \u226545 km/h",     s: a.raceHigh45,    note: "subset of race" },
     { label: "Transition",                s: a.transSummary,  note: "1% < |grade| \u2264 2%" },
     { label: "Climb / relaxed",           s: a.climbSummary,  note: "grade > 2%" },
     { label: "Climb / relaxed, \u226524 km/h", s: a.climbHigh,     note: "subset of climb" }
-  ];
+  );
 
   // Add Ghibli rows if sensor data present
   if (a.hasGhibli && a.gibliCountAll > 0) {
@@ -1815,13 +2164,20 @@ function exportStatsCSV() {
   // --- Section 4: Summary statistics ---
   lines.push(csvRow(["SUMMARY STATISTICS"]));
   lines.push(csvRow(["Category", "Samples", "Median CdA", "P25", "P75", "Note"]));
+  const wsCsv = (a.windSolve && !a.windSolve.failed) ? a.windSolve : null;
   const statRows = [
+    ...(wsCsv ? [["Wind-solved (energy, both directions)", wsCsv.nA + wsCsv.nB, fmt(wsCsv.cda), "", "",
+                  `not a median; wind ${wsCsv.windMs.toFixed(2)} m/s along the road, tailwind riding ${wsCsv.tailwindBearing.toFixed(0)} deg` +
+                  (wsCsv.drift ? (wsCsv.drift.applied
+                    ? `; altimeter drift removed ${wsCsv.drift.falseClimbM.toFixed(1)} m`
+                    : `; heights as recorded (directions ${(wsCsv.drift.commonGrade * 100).toFixed(2)} % apart)`) : "")]] : []),
     ["All usable",             a.allSummary.n,    fmt(a.allSummary.median),    fmt(a.allSummary.p25),    fmt(a.allSummary.p75),    "all grades"],
     ["Race / flat",           a.raceSummary.n,   fmt(a.raceSummary.median),   fmt(a.raceSummary.p25),   fmt(a.raceSummary.p75),   "|grade| <= 1%"],
     ["Race / flat >= 24 km/h", a.raceHigh24.n,    fmt(a.raceHigh24.median),    fmt(a.raceHigh24.p25),    fmt(a.raceHigh24.p75),    "subset of race"],
     ["Race / flat >= 30 km/h", a.raceHigh30.n,    fmt(a.raceHigh30.median),    fmt(a.raceHigh30.p25),    fmt(a.raceHigh30.p75),    "subset of race"],
     ["Race / flat >= 35 km/h", a.raceHigh35.n,    fmt(a.raceHigh35.median),    fmt(a.raceHigh35.p25),    fmt(a.raceHigh35.p75),    "subset of race"],
     ["Race / flat >= 40 km/h", a.raceHigh40.n,    fmt(a.raceHigh40.median),    fmt(a.raceHigh40.p25),    fmt(a.raceHigh40.p75),    "subset of race"],
+    ["Race / flat >= 45 km/h", a.raceHigh45.n,    fmt(a.raceHigh45.median),    fmt(a.raceHigh45.p25),    fmt(a.raceHigh45.p75),    "subset of race"],
     ["Transition",            a.transSummary.n,  fmt(a.transSummary.median),  fmt(a.transSummary.p25),  fmt(a.transSummary.p75),  "1% < |grade| <= 2%"],
     ["Climb / relaxed",       a.climbSummary.n,  fmt(a.climbSummary.median),  fmt(a.climbSummary.p25),  fmt(a.climbSummary.p75),  "grade > 2%"],
     ["Climb >= 24 km/h",      a.climbHigh.n,     fmt(a.climbHigh.median),     fmt(a.climbHigh.p25),     fmt(a.climbHigh.p75),     "subset of climb"]
@@ -1861,7 +2217,8 @@ function exportStatsCSV() {
       }
       // Check if this lap was used
       const cbSel = document.querySelector(`.lap-use[data-lap-index="${lap.index}"]`);
-      const used = cbSel ? (cbSel.checked ? "Yes" : "No") : "Yes";
+      const used = cbSel ? (cbSel.checked ? "Yes" : "No")
+                         : (lap.usable === false ? "No samples" : "Yes");
       lines.push(csvRow([lap.displayIndex, used, distKm, timeMin, avgSpeedKmh, avgPow, medCda, medGhibli]));
     });
     lines.push("");
