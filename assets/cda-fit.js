@@ -932,15 +932,18 @@ function computeCdAForRecord(rec, prevRec, env) {
 // (gA + gB) / 2 is drift. maxDriftGrade: a common part above 0.3 % (3 m per
 // km) is not drift; the two groups are probably not the same road, so the
 // heights are used as recorded.
-// kinHalfS: the speeding-up / slowing-down power uses the median speed over
-// ±5 s, not the raw speed. Over a run of seconds that touch, that power adds
-// up to ½m(v_end² − v_start²), so only the speeds where a run starts and ends
-// matter, and a median ignores a short sensor glitch there while keeping a
-// real ramp (a median keeps a steady rise or fall as it is). Raw speed let the
-// second after a dropout to 0 book a 0 -> 40 km/h jump as ~6 kJ of
-// acceleration that nothing cancelled (Fable, 27 Nov 2026: 3 dropouts moved a
-// 0.235 lap set to 0.219). Skipping the glitch seconds instead was tried and
-// left ramps back, slides and a cutoff for files with many dropouts.
+// kinHalfS, kinGlitchMs: speed glitches. The speeding-up / slowing-down
+// power uses the raw speed, except where the raw speed is more than 2 m/s
+// from the median over ±5 s: there it is a sensor glitch and the median is
+// used. Raw speed let the second after a dropout to 0 book a 0 -> 40 km/h
+// jump as ~6 kJ of acceleration that nothing cancelled (Fable, 27 Nov 2026:
+// 3 dropouts moved a 0.235 lap set to 0.219). Tried and dropped: skipping
+// seconds round a glitch (missed ramps back and slides, had a cutoff), and
+// the median everywhere (coasting a few seconds now and then read high,
+// 0.238 for 0.230, because a kept stretch then starts and ends where the
+// median clips the dip). 2 m/s: lower fixed slow slides but read a clean
+// coasted fast U-turn high (0.234 at 1.5, 0.239 at 1 for 0.229).
+// Not covered: a wrong speed held for many seconds enters the drag term.
 // Same road / same hour / flat (as the Grepiac ride page, 26 Nov 2026):
 //   sameRoadM, sameRoadKeep: a second counts only if the other direction
 //     passed within 40 m; at least 40 % of each direction must survive.
@@ -952,7 +955,7 @@ function computeCdAForRecord(rec, prevRec, env) {
 //     descents stay, so the climbs no longer cancel and the drift step
 //     throws away real climbing.
 const WIND_SOLVE = { minKmh: 24, halfWindowS: 5, coneDeg: 35, minPerSide: 60, minShare: 0.25, minCover: 0.6, maxDriftGrade: 0.003,
-                     sameRoadM: 40, sameRoadKeep: 0.4, maxApartMin: 30, minFlatShare: 0.7, kinHalfS: 5 };
+                     sameRoadM: 40, sameRoadKeep: 0.4, maxApartMin: 30, minFlatShare: 0.7, kinHalfS: 5, kinGlitchMs: 2 };
 
 function _bearingDeg(a, b) {
   const la1 = a.lat * Math.PI / 180, la2 = b.lat * Math.PI / 180;
@@ -979,7 +982,7 @@ function windSolveSample(records, i, prevRec, env, kinV) {
   let pK = 0;
   if (prevRec && prevRec.speed != null && prevRec.t) {
     const dt = (rec.t - prevRec.t) / 1000;
-    // kinV: median speeds (see WIND_SOLVE.kinHalfS); raw when not given.
+    // kinV: glitch-checked speeds (see WIND_SOLVE.kinGlitchMs); raw when not given.
     const v1 = kinV ? kinV[i] : v, v0 = kinV ? kinV[i - 1] : prevRec.speed;
     if (dt > 0 && dt < 5 && v1 != null && v0 != null) pK = 0.5 * env.totalMass * (env.kineticMassFactor || 1.04) * (v1 * v1 - v0 * v0) / dt;
   }
@@ -1003,8 +1006,9 @@ function windSolveSample(records, i, prevRec, env, kinV) {
            lat, lng, t: +rec.t, grade, ds: v * dtS };
 }
 
-// Median speed over ±h records, using only records within h seconds (a gap
-// or a lap join is not bridged). null where no record near has a speed.
+// Speed for the acceleration term: raw, or the median over ±h records
+// (records within h seconds only, so a gap or lap join is not bridged) where
+// raw is missing or more than kinGlitchMs from it. null where none is near.
 function _medianSpeeds(records, h) {
   const n = records.length, out = new Array(n).fill(null);
   for (let i = 0; i < n; i++) {
@@ -1017,7 +1021,9 @@ function _medianSpeeds(records, h) {
     if (!vals.length) continue;
     vals.sort((a, b) => a - b);
     const m = vals.length >> 1;
-    out[i] = vals.length % 2 ? vals[m] : (vals[m - 1] + vals[m]) / 2;
+    const med = vals.length % 2 ? vals[m] : (vals[m - 1] + vals[m]) / 2;
+    const raw = records[i].speed;
+    out[i] = (raw != null && Math.abs(raw - med) <= WIND_SOLVE.kinGlitchMs) ? raw : med;
   }
   return out;
 }
