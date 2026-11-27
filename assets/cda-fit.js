@@ -932,6 +932,12 @@ function computeCdAForRecord(rec, prevRec, env) {
 // (gA + gB) / 2 is drift. maxDriftGrade: a common part above 0.3 % (3 m per
 // km) is not drift; the two groups are probably not the same road, so the
 // heights are used as recorded.
+// maxAccel (m/s per second): a second whose speed changed more than this
+// since the record before is skipped. A rider on a flat test road cannot
+// change speed that fast (real test files stay under 1.5); a sensor dropout
+// or spike can. Without it the second after a dropout to 0 books a 0 -> 40
+// km/h jump as ~6 kJ of acceleration that nothing cancels (Fable, 27 Nov
+// 2026: 3 dropouts moved a 0.235 lap set to 0.219).
 // Same road / same hour / flat (as the Grepiac ride page, 26 Nov 2026):
 //   sameRoadM, sameRoadKeep: a second counts only if the other direction
 //     passed within 40 m; at least 40 % of each direction must survive.
@@ -943,7 +949,7 @@ function computeCdAForRecord(rec, prevRec, env) {
 //     descents stay, so the climbs no longer cancel and the drift step
 //     throws away real climbing.
 const WIND_SOLVE = { minKmh: 24, halfWindowS: 5, coneDeg: 35, minPerSide: 60, minShare: 0.25, minCover: 0.6, maxDriftGrade: 0.003,
-                     sameRoadM: 40, sameRoadKeep: 0.4, maxApartMin: 30, minFlatShare: 0.7 };
+                     sameRoadM: 40, sameRoadKeep: 0.4, maxApartMin: 30, minFlatShare: 0.7, maxAccel: 3 };
 
 function _bearingDeg(a, b) {
   const la1 = a.lat * Math.PI / 180, la2 = b.lat * Math.PI / 180;
@@ -970,6 +976,7 @@ function windSolveSample(records, i, prevRec, env) {
   let pK = 0;
   if (prevRec && prevRec.speed != null && prevRec.t) {
     const dt = (rec.t - prevRec.t) / 1000;
+    if (dt > 0 && dt < 5 && Math.abs(v - prevRec.speed) / dt > WIND_SOLVE.maxAccel) return null;
     if (dt > 0 && dt < 5) pK = 0.5 * env.totalMass * (env.kineticMassFactor || 1.04) * (v * v - prevRec.speed * prevRec.speed) / dt;
   }
   const mg = env.g * env.totalMass;
