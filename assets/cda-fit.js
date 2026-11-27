@@ -932,18 +932,16 @@ function computeCdAForRecord(rec, prevRec, env) {
 // (gA + gB) / 2 is drift. maxDriftGrade: a common part above 0.3 % (3 m per
 // km) is not drift; the two groups are probably not the same road, so the
 // heights are used as recorded.
-// kinHalfS, kinGlitchMs: speed glitches. The speeding-up / slowing-down
-// power uses the raw speed, except where the raw speed is more than 2 m/s
-// from the median over ±5 s: there it is a sensor glitch and the median is
-// used. Raw speed let the second after a dropout to 0 book a 0 -> 40 km/h
-// jump as ~6 kJ of acceleration that nothing cancelled (Fable, 27 Nov 2026:
-// 3 dropouts moved a 0.235 lap set to 0.219). Tried and dropped: skipping
-// seconds round a glitch (missed ramps back and slides, had a cutoff), and
-// the median everywhere (coasting a few seconds now and then read high,
-// 0.238 for 0.230, because a kept stretch then starts and ends where the
-// median clips the dip). 2 m/s: lower fixed slow slides but read a clean
-// coasted fast U-turn high (0.234 at 1.5, 0.239 at 1 for 0.229).
-// Not covered: a wrong speed held for many seconds enters the drag term.
+// maxAccel (m/s per second): a speed change faster than 8 m/s per second
+// (0.8 g) cannot be ridden, so it is a sensor dropout or spike, and that
+// second books no speeding-up / slowing-down power. The second still counts
+// otherwise. Without it, the second after a dropout to 0 booked a 0 -> 40
+// km/h jump as ~6 kJ that nothing cancelled (Fable, 27 Nov 2026: 3 dropouts
+// moved a 0.235 lap set to 0.219). Smaller jumps are left alone on purpose:
+// the energy sum cancels them between seconds that touch, and every attempt
+// to judge them (skipping seconds, a median) moved clean rides with coasting
+// or hard corners. Not covered: a sensor that comes back in small steps
+// (0, 30, then 40 km/h) or reads wrong for many seconds.
 // Same road / same hour / flat (as the Grepiac ride page, 26 Nov 2026):
 //   sameRoadM, sameRoadKeep: a second counts only if the other direction
 //     passed within 40 m; at least 40 % of each direction must survive.
@@ -955,7 +953,7 @@ function computeCdAForRecord(rec, prevRec, env) {
 //     descents stay, so the climbs no longer cancel and the drift step
 //     throws away real climbing.
 const WIND_SOLVE = { minKmh: 24, halfWindowS: 5, coneDeg: 35, minPerSide: 60, minShare: 0.25, minCover: 0.6, maxDriftGrade: 0.003,
-                     sameRoadM: 40, sameRoadKeep: 0.4, maxApartMin: 30, minFlatShare: 0.7, kinHalfS: 5, kinGlitchMs: 2 };
+                     sameRoadM: 40, sameRoadKeep: 0.4, maxApartMin: 30, minFlatShare: 0.7, maxAccel: 8 };
 
 function _bearingDeg(a, b) {
   const la1 = a.lat * Math.PI / 180, la2 = b.lat * Math.PI / 180;
@@ -965,7 +963,7 @@ function _bearingDeg(a, b) {
   return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
 }
 
-function windSolveSample(records, i, prevRec, env, kinV) {
+function windSolveSample(records, i, prevRec, env) {
   const rec = records[i];
   if (rec.speed == null || rec.speed * 3.6 < WIND_SOLVE.minKmh || rec.t == null) return null;
   // Heading over ±5 records, only when they are close in time (a lap-mode
@@ -982,9 +980,7 @@ function windSolveSample(records, i, prevRec, env, kinV) {
   let pK = 0;
   if (prevRec && prevRec.speed != null && prevRec.t) {
     const dt = (rec.t - prevRec.t) / 1000;
-    // kinV: glitch-checked speeds (see WIND_SOLVE.kinGlitchMs); raw when not given.
-    const v1 = kinV ? kinV[i] : v, v0 = kinV ? kinV[i - 1] : prevRec.speed;
-    if (dt > 0 && dt < 5 && v1 != null && v0 != null) pK = 0.5 * env.totalMass * (env.kineticMassFactor || 1.04) * (v1 * v1 - v0 * v0) / dt;
+    if (dt > 0 && dt < 5 && Math.abs(v - prevRec.speed) / dt <= WIND_SOLVE.maxAccel) pK = 0.5 * env.totalMass * (env.kineticMassFactor || 1.04) * (v * v - prevRec.speed * prevRec.speed) / dt;
   }
   const mg = env.g * env.totalMass;
   const climbW = mg * sinT * v;
@@ -1006,34 +1002,11 @@ function windSolveSample(records, i, prevRec, env, kinV) {
            lat, lng, t: +rec.t, grade, ds: v * dtS };
 }
 
-// Speed for the acceleration term: raw, or the median over ±h records
-// (records within h seconds only, so a gap or lap join is not bridged) where
-// raw is missing or more than kinGlitchMs from it. null where none is near.
-function _medianSpeeds(records, h) {
-  const n = records.length, out = new Array(n).fill(null);
-  for (let i = 0; i < n; i++) {
-    const t = +records[i].t, vals = [];
-    for (let k = Math.max(0, i - h); k <= Math.min(n - 1, i + h); k++) {
-      const r = records[k];
-      if (r.speed == null || !r.t || Math.abs(+r.t - t) > (h + 0.5) * 1000) continue;
-      vals.push(r.speed);
-    }
-    if (!vals.length) continue;
-    vals.sort((a, b) => a - b);
-    const m = vals.length >> 1;
-    const med = vals.length % 2 ? vals[m] : (vals[m - 1] + vals[m]) / 2;
-    const raw = records[i].speed;
-    out[i] = (raw != null && Math.abs(raw - med) <= WIND_SOLVE.kinGlitchMs) ? raw : med;
-  }
-  return out;
-}
-
 function collectWindSamples(records, env, cfg) {
   const out = [];
-  const kinV = _medianSpeeds(records, WIND_SOLVE.kinHalfS);
   for (let i = 0; i < records.length; i++) {
     if (!isUsableRecord(records[i], cfg)) continue;
-    const x = windSolveSample(records, i, i > 0 ? records[i - 1] : null, env, kinV);
+    const x = windSolveSample(records, i, i > 0 ? records[i - 1] : null, env);
     if (x) out.push(x);
   }
   return out;
