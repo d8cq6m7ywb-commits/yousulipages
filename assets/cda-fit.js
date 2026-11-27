@@ -932,20 +932,15 @@ function computeCdAForRecord(rec, prevRec, env) {
 // (gA + gB) / 2 is drift. maxDriftGrade: a common part above 0.3 % (3 m per
 // km) is not drift; the two groups are probably not the same road, so the
 // heights are used as recorded.
-// Speed glitches (see _speedGlitchSkip). maxAccel (m/s per second): a speed
-// change faster than this since the record before is a glitch; a rider on a
-// flat test road cannot change speed that fast (real test files stay under
-// 1.5), a sensor dropout or spike can. The glitch second and the settleS
-// seconds either side of it are left out of the wind solve. Without that, the second
-// after a dropout to 0 books a 0 -> 40 km/h jump as ~6 kJ of acceleration
-// that nothing cancels (Fable, 27 Nov 2026: 3 dropouts moved a 0.235 lap
-// set to 0.219). Skipping only the jump second left a ramp back (0, 30, 40)
-// and a one-sided dip (0.7, 0.85, 1.0, or 0.85, 0.7, 1.0) unbalanced,
-// hence the settle window.
-// maxGlitchShare: when more than 2 % of the fast seconds jump, the speed is
-// noisy (rough GPS speed, no sensor) rather than glitchy; then nothing is
-// skipped, because the energy sum cancels noise between seconds that touch
-// and skipping would break that.
+// kinHalfS: the speeding-up / slowing-down power uses the median speed over
+// ±5 s, not the raw speed. Over a run of seconds that touch, that power adds
+// up to ½m(v_end² − v_start²), so only the speeds where a run starts and ends
+// matter, and a median ignores a short sensor glitch there while keeping a
+// real ramp (a median keeps a steady rise or fall as it is). Raw speed let the
+// second after a dropout to 0 book a 0 -> 40 km/h jump as ~6 kJ of
+// acceleration that nothing cancelled (Fable, 27 Nov 2026: 3 dropouts moved a
+// 0.235 lap set to 0.219). Skipping the glitch seconds instead was tried and
+// left ramps back, slides and a cutoff for files with many dropouts.
 // Same road / same hour / flat (as the Grepiac ride page, 26 Nov 2026):
 //   sameRoadM, sameRoadKeep: a second counts only if the other direction
 //     passed within 40 m; at least 40 % of each direction must survive.
@@ -957,8 +952,7 @@ function computeCdAForRecord(rec, prevRec, env) {
 //     descents stay, so the climbs no longer cancel and the drift step
 //     throws away real climbing.
 const WIND_SOLVE = { minKmh: 24, halfWindowS: 5, coneDeg: 35, minPerSide: 60, minShare: 0.25, minCover: 0.6, maxDriftGrade: 0.003,
-                     sameRoadM: 40, sameRoadKeep: 0.4, maxApartMin: 30, minFlatShare: 0.7, maxAccel: 3, settleS: 3,
-                     maxGlitchShare: 0.02 };
+                     sameRoadM: 40, sameRoadKeep: 0.4, maxApartMin: 30, minFlatShare: 0.7, kinHalfS: 5 };
 
 function _bearingDeg(a, b) {
   const la1 = a.lat * Math.PI / 180, la2 = b.lat * Math.PI / 180;
@@ -968,7 +962,7 @@ function _bearingDeg(a, b) {
   return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
 }
 
-function windSolveSample(records, i, prevRec, env) {
+function windSolveSample(records, i, prevRec, env, kinV) {
   const rec = records[i];
   if (rec.speed == null || rec.speed * 3.6 < WIND_SOLVE.minKmh || rec.t == null) return null;
   // Heading over ±5 records, only when they are close in time (a lap-mode
@@ -985,7 +979,9 @@ function windSolveSample(records, i, prevRec, env) {
   let pK = 0;
   if (prevRec && prevRec.speed != null && prevRec.t) {
     const dt = (rec.t - prevRec.t) / 1000;
-    if (dt > 0 && dt < 5) pK = 0.5 * env.totalMass * (env.kineticMassFactor || 1.04) * (v * v - prevRec.speed * prevRec.speed) / dt;
+    // kinV: median speeds (see WIND_SOLVE.kinHalfS); raw when not given.
+    const v1 = kinV ? kinV[i] : v, v0 = kinV ? kinV[i - 1] : prevRec.speed;
+    if (dt > 0 && dt < 5 && v1 != null && v0 != null) pK = 0.5 * env.totalMass * (env.kineticMassFactor || 1.04) * (v1 * v1 - v0 * v0) / dt;
   }
   const mg = env.g * env.totalMass;
   const climbW = mg * sinT * v;
@@ -1007,51 +1003,31 @@ function windSolveSample(records, i, prevRec, env) {
            lat, lng, t: +rec.t, grade, ds: v * dtS };
 }
 
-// 1 for records the wind solve leaves out: a speed glitch (missing speed or
-// a jump over maxAccel) and the settleS seconds either side of it. null when the
-// file has no glitches, or so many that the speed is just noisy.
-function _speedGlitchSkip(records) {
-  const n = records.length;
-  const bad = new Uint8Array(n);
-  let nBad = 0, nFast = 0;
-  for (let j = 1; j < n; j++) {
-    const r = records[j], q = records[j - 1];
-    if (!r.t || !q.t) continue;
-    const dt = (r.t - q.t) / 1000;
-    if (!(dt > 0 && dt < 5)) continue;   // a gap or a lap join: no kinetic term is booked
-    const fast = (r.speed != null && r.speed * 3.6 >= WIND_SOLVE.minKmh) ||
-                 (q.speed != null && q.speed * 3.6 >= WIND_SOLVE.minKmh);
-    if (r.speed == null || q.speed == null) {
-      if (fast) bad[j] = 1;
-    } else if (Math.abs(r.speed - q.speed) / dt > WIND_SOLVE.maxAccel) {
-      bad[j] = 1;
+// Median speed over ±h records, using only records within h seconds (a gap
+// or a lap join is not bridged). null where no record near has a speed.
+function _medianSpeeds(records, h) {
+  const n = records.length, out = new Array(n).fill(null);
+  for (let i = 0; i < n; i++) {
+    const t = +records[i].t, vals = [];
+    for (let k = Math.max(0, i - h); k <= Math.min(n - 1, i + h); k++) {
+      const r = records[k];
+      if (r.speed == null || !r.t || Math.abs(+r.t - t) > (h + 0.5) * 1000) continue;
+      vals.push(r.speed);
     }
-    if (fast) { nFast++; if (bad[j]) nBad++; }
+    if (!vals.length) continue;
+    vals.sort((a, b) => a - b);
+    const m = vals.length >> 1;
+    out[i] = vals.length % 2 ? vals[m] : (vals[m - 1] + vals[m]) / 2;
   }
-  if (!nBad || nBad > WIND_SOLVE.maxGlitchShare * nFast) return null;
-  // Skip settleS seconds on BOTH sides: a glitch can slide in under
-  // maxAccel and jump back out (0.85, 0.7, then back to true speed), so the
-  // seconds before the flagged jump are part of it too.
-  const skip = new Uint8Array(n);
-  const w = WIND_SOLVE.settleS * 1000;
-  let lo = 0;
-  for (let j = 0; j < n; j++) {
-    if (!bad[j]) continue;
-    const t = +records[j].t;
-    for (let k = j; k >= lo && +records[k].t >= t - w; k--) skip[k] = 1;
-    for (let k = j; k < n && +records[k].t <= t + w; k++) skip[k] = 1;
-    lo = j;
-  }
-  return skip;
+  return out;
 }
 
 function collectWindSamples(records, env, cfg) {
   const out = [];
-  const skip = _speedGlitchSkip(records);
+  const kinV = _medianSpeeds(records, WIND_SOLVE.kinHalfS);
   for (let i = 0; i < records.length; i++) {
-    if (skip && skip[i]) continue;
     if (!isUsableRecord(records[i], cfg)) continue;
-    const x = windSolveSample(records, i, i > 0 ? records[i - 1] : null, env);
+    const x = windSolveSample(records, i, i > 0 ? records[i - 1] : null, env, kinV);
     if (x) out.push(x);
   }
   return out;
