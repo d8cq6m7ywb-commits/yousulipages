@@ -151,25 +151,22 @@ function calculateResult() {
 }
 
 function _cdaInit() {
-  resetValues();
-
+  // Wire each page's inputs once. new.yousuli.co calls this again when the
+  // page is shown again after an in-site link (Next keeps the script loaded
+  // and does not rerun it, but the page's inputs are new).
   const fitInput = document.getElementById("fitFileInput");
-  if (fitInput) {
-    fitInput.addEventListener("change", handleFitFileSelect);
-  }
+  if (!fitInput || fitInput._cdaWired) return;
+  fitInput._cdaWired = true;
+  // A page shown again starts empty: forget the last file.
+  currentFitData = null;
+  lastAnalysis = null;
+  resetValues();
+  fitInput.addEventListener("change", handleFitFileSelect);
 
   const modeSel = document.getElementById("analysisMode");
   if (modeSel) {
     modeSel.addEventListener("change", () => syncLapCheckboxMode(true));
   }
-}
-// A page that loads this script after the document is ready (new.yousuli.co
-// loads it with Next's afterInteractive) never gets DOMContentLoaded, so the
-// FIT upload was never wired there. Run now in that case.
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", _cdaInit);
-} else {
-  _cdaInit();
 }
 
 function resetValues() {
@@ -837,7 +834,11 @@ function runFitAnalysis() {
   // FIX #3: apply rolling smoothing
   const smoothed = smoothRecords(records, smoothSec);
 
-  const analysis = analyseCdAFromRecords(smoothed, env, config);
+  // The wind solve runs on the raw records, like the lap table: smoothing
+  // pulls the braking seconds before a U-turn over the speed and power
+  // filters, and the energy sum then books the brakes as drag (Fable,
+  // 26 Nov 2026: 5-min legs read 0.252 for a true 0.230 at 30 s smoothing).
+  const analysis = analyseCdAFromRecords(smoothed, env, config, records);
   analysis.wholeFile = mode !== "laps";
   analysis.lapCount = currentFitData.laps.length;
   lastAnalysis = analysis;   // store for CSV export
@@ -983,8 +984,12 @@ function windSolveSample(records, i, prevRec, env) {
   // vz = climb rate (m/s); climbW lets the solve swap in the drift-free climb.
   const lat = rec.lat != null ? rec.lat : (a.lat + b.lat) / 2;
   const lng = rec.lng != null ? rec.lng : (a.lng + b.lng) / 2;
+  // ds = metres covered this sample (v × seconds since the last record;
+  // 1 s when that is unknown or a gap), for the drift text only.
+  let dtS = 1;
+  if (prevRec && prevRec.t) { const d = (rec.t - prevRec.t) / 1000; if (d > 0 && d < 5) dtS = d; }
   return { bearing: _bearingDeg(a, b), v, pAero, rho, climbW, vz: sinT * v, mg,
-           lat, lng, t: +rec.t, grade };
+           lat, lng, t: +rec.t, grade, ds: v * dtS };
 }
 
 function collectWindSamples(records, env, cfg) {
@@ -1095,7 +1100,10 @@ function solveOutAndBackWind(samples) {
   const gA = dA > 0 ? sum(A, x => x.vz) / dA : 0;
   const gB = dB > 0 ? sum(B, x => x.vz) / dB : 0;
   const common = (gA + gB) / 2, road = (gA - gB) / 2;
-  const drift = { applied: false, falseClimbM: common * (dA + dB), roadGrade: road, commonGrade: common };
+  // falseClimbM in metres: dA, dB are per-sample sums (metres only at 1 Hz).
+  const metres = sum(A, x => x.ds || x.v) + sum(B, x => x.ds || x.v);
+  // apartGrade: how far the two directions are from equal and opposite.
+  const drift = { applied: false, falseClimbM: common * metres, roadGrade: road, commonGrade: common, apartGrade: gA + gB };
   if (Math.abs(common) <= WIND_SOLVE.maxDriftGrade) {
     const mg = A[0].mg;
     pA += sum(A, x => x.climbW) - mg * road * dA;
@@ -1142,7 +1150,7 @@ function _compass(deg) {
   return n[Math.round(((deg % 360) + 360) % 360 / 45) % 8];
 }
 
-function analyseCdAFromRecords(records, env, cfg) {
+function analyseCdAFromRecords(records, env, cfg, windRecords) {
   const cdasAll      = [];
   const raceFlat     = [];
   const climbRelaxed = [];
@@ -1158,7 +1166,9 @@ function analyseCdAFromRecords(records, env, cfg) {
   // Out-and-back wind solve (Fred, 25 Nov 2026: the median of seconds with
   // one fixed wind read 0.24-0.26 on a 0.223-0.233 test and ranked two
   // suits the wrong way round, because the wind changed between them).
-  const windSamples = [];
+  // windRecords: the unsmoothed records (see the caller); without them the
+  // records given are used.
+  const windSamples = collectWindSamples(windRecords || records, env, cfg);
 
   // Power breakdown accumulators
   let sumPTotal = 0, sumPRoll = 0, sumPClimb = 0, sumPKinetic = 0, sumPAero = 0;
@@ -1175,8 +1185,6 @@ function analyseCdAFromRecords(records, env, cfg) {
 
     const prevRec = (i > 0) ? records[i - 1] : null;   // FIX #5
     const cda = computeCdAForRecord(rec, prevRec, env);
-    const windSample = windSolveSample(records, i, prevRec, env);
-    if (windSample) windSamples.push(windSample);
 
     const v_kmh   = rec.speed * 3.6;
     const grade   = rec.grade || 0;
@@ -1379,7 +1387,7 @@ function renderFitAnalysis(a, summaryEl, statsTable, statsBody) {
               (Math.abs(ws.drift.roadGrade) < 0.0005
                 ? `the road itself is flat (under 0.05 %). `
                 : `the road itself climbs ${fmt(Math.abs(ws.drift.roadGrade) * 100, 2)} % one way. `)
-            : `The two directions do not climb equal and opposite (${fmt(ws.drift.commonGrade * 100, 2)} % apart), ` +
+            : `The two directions do not climb equal and opposite (${fmt(Math.abs(ws.drift.apartGrade) * 100, 2)} % apart), ` +
               `so they may not be the same road; heights used as recorded. `)
         : "") +
       `Without the wind solve, the median of seconds reads ${fmt(medianRace, 3)}${qualityBadge}` +
@@ -2170,7 +2178,7 @@ function exportStatsCSV() {
                   `not a median; wind ${wsCsv.windMs.toFixed(2)} m/s along the road, tailwind riding ${wsCsv.tailwindBearing.toFixed(0)} deg` +
                   (wsCsv.drift ? (wsCsv.drift.applied
                     ? `; altimeter drift removed ${wsCsv.drift.falseClimbM.toFixed(1)} m`
-                    : `; heights as recorded (directions ${(wsCsv.drift.commonGrade * 100).toFixed(2)} % apart)`) : "")]] : []),
+                    : `; heights as recorded (directions ${(Math.abs(wsCsv.drift.apartGrade) * 100).toFixed(2)} % apart)`) : "")]] : []),
     ["All usable",             a.allSummary.n,    fmt(a.allSummary.median),    fmt(a.allSummary.p25),    fmt(a.allSummary.p75),    "all grades"],
     ["Race / flat",           a.raceSummary.n,   fmt(a.raceSummary.median),   fmt(a.raceSummary.p25),   fmt(a.raceSummary.p75),   "|grade| <= 1%"],
     ["Race / flat >= 24 km/h", a.raceHigh24.n,    fmt(a.raceHigh24.median),    fmt(a.raceHigh24.p25),    fmt(a.raceHigh24.p75),    "subset of race"],
@@ -2269,4 +2277,16 @@ function exportStatsCSV() {
   link.download = `cda-analysis-${fileName.replace(/\.[^.]+$/, "")}.csv`;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+// Start-up. Kept at the end of the file: _cdaInit uses the file's `let`
+// state, which does not exist until those lines have run.
+// A page that loads this script after the document is ready (new.yousuli.co
+// loads it with Next's afterInteractive) never gets DOMContentLoaded, so the
+// FIT upload was never wired there. Run now in that case.
+window.cdaInit = _cdaInit;
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", _cdaInit);
+} else {
+  _cdaInit();
 }
