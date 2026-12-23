@@ -30,9 +30,22 @@ The course draft now has:
 Half-recovery time will be added to Grepiac. The course uses a marked
 screenshot until then.
 
-Fred records with four Moxys in January 2027. Still open: question 11 (the
-four cases), two small points in question 7, whether he has done the three
-protocols on foot, and the smoothing setting on his sensors.
+Fred records with four Moxys in January 2027.
+
+Later the same day, questions 7 and 11 closed:
+
+- Module 7: Fred has seen cases 2 and 3. Cases 1 and 4 are labelled as built
+  examples.
+- Module 4 has a new section on finding a warm-up, because SmO2 can take a
+  long time to climb at low intensity.
+- Module 5: a refill that no longer comes back is one of the signals to stop.
+- Module 5: the sentence "I have not found a study" was wrong and is gone. A
+  2021 study tested individual rests in 16 cyclists (PMID 33848976). Longer
+  rests gave no more power.
+- Same targets at a lower effort "may indicate progress".
+
+Still open: whether Fred has done the three protocols on foot, the smoothing
+setting on his sensors, and the new warm-up comparison.
 
 ### 2026-12-23: framework brought in line with the draft
 

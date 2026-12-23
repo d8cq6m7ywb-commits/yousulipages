@@ -139,9 +139,11 @@ day, a flat curve is never a reason to cut a planned rest short (Fred,
 17 seconds and reached its peak inside a 60-second rest, even after the
 hardest stage. Recovery times also vary from test to test. The coefficient of
 variation was 16.8 to 37.3 percent in Buchheit et al. 2011 (PMID 21771251),
-and 14 to 15 percent within athletes at the thigh in Arnold. A short search
-of PubMed and Europe PMC found no study that starts reps off the refill. So
-the module has three stages: observe with planned rests, let the curve set a
+and 14 to 15 percent within athletes at the thigh in Arnold. The
+closest study set each rider's rest by muscle oxygen use, measured with a cuff
+(Fennell and Hopker 2021, PMID 33848976). Rests of 205 seconds instead of 120
+gave no more power and no lower effort in 6 x 4 minutes. So the module has
+three stages: observe with planned rests, let the curve set a
 longer rest, then ride that same rest fixed without the sensor deciding. Most
 athletes should finish at stage one. "Rest by readiness" is gone and must not
 come back.
@@ -214,5 +216,5 @@ because few athletes own a sensor yet.
    package.
 2. Coaching scripts or athlete debriefs to use word for word, as in the swim
    framework's merge workspace.
-3. What is left of the questions at the end of the course draft: the four
-   cases (11), two points in question 7, and the smoothing setting (15).
+3. What is left of the questions at the end of the course draft: running tests
+   on foot (10), the smoothing setting (15) and the warm-up comparison (16).
