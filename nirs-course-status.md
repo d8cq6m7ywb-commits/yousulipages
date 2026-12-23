@@ -38,7 +38,7 @@ Later the same day, questions 7 and 11 closed:
   examples.
 - Module 4 has a new section on finding a warm-up, because SmO2 can take a
   long time to climb at low intensity.
-- Module 5: a refill that no longer comes back is one of the signals to stop.
+- Module 5: a refill that no longer comes back is a reason to stop.
 - Module 5: the sentence "I have not found a study" was wrong and is gone. A
   2021 study tested individual rests in 16 cyclists (PMID 33848976). Longer
   rests gave no more power.
@@ -47,6 +47,14 @@ Later the same day, questions 7 and 11 closed:
 Fred has done the three protocols on foot many times, so no running note says
 "untested". He agreed to the warm-up comparison: ten to twenty minutes, closer
 to twenty for athletes over 40.
+
+Fred also set the rule for empty-and-refill sessions: start the next rep when
+SmO2 is near its peak and level, and stop when it no longer gets there. Power
+sessions keep their planned rests. For running he uses a sleeve, and an
+adhesive patch on harder muscles.
+
+Course buyers pay for Grepiac separately. The landing page draft has a new
+"What you need" section that says so before they buy.
 
 Still open: the smoothing setting on his sensors.
 
@@ -369,6 +377,8 @@ it is not. Do none of it piecemeal.
       intro says "The rest are in build". Flip to the real state.
 - [ ] Landing page: the "Want the rest" callout says "No payment, no signup
       form". Replace with the actual purchase route (Wix, per Fred).
+- [ ] Landing page and the Wix payment page: say that a Grepiac account is
+      separate and not included in the price.
 - [ ] Module 2's forward link goes to the course index. Point it at module 3
       (marked with a CUTOVER comment in the source). Modules 3-7 already link
       forward. Module 8 links back to the index by design.

@@ -148,6 +148,11 @@ longer rest, then ride that same rest fixed without the sensor deciding. Most
 athletes should finish at stage one. "Rest by readiness" is gone and must not
 come back.
 
+There is one exception (Fred, 2026-12-23). In an empty-and-refill session the
+goal is to take SmO2 from high to low and back. There the next rep starts when
+SmO2 is near its peak and level. The session ends when it no longer gets
+there. The page calls this his coaching practice, not a research finding.
+
 **Module 6: the breakpoint is a candidate.** It is never presented as VT1,
 VT2, lactate threshold or critical power. The studies disagree, and method
 and population explain part of that:
@@ -204,7 +209,8 @@ included with the PRP and Full-Stack packages and with the relevant coaching
 memberships. It is also sold on its own worldwide. Sensor rental is a
 separate lab package and is never required for the course.
 
-Payment is by Wix link for now. The paid pages stay unlisted and noindex.
+Payment is by Wix link for now. Grepiac is paid separately, and the landing
+page says so before anyone buys (Fred, 2026-12-23). The paid pages stay unlisted and noindex.
 
 The course builds authority and leads people from the free guide to the paid
 course, then to a lab test, coaching or Grepiac. It is not the main course,
