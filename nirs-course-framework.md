@@ -82,7 +82,7 @@ library. The course never presents blood lactate as something the lab does
 (Fred, 2026-11-13). Teaching text about lactate is fine.
 
 **tHb has a real job (Fred, 2026-11-08).** With one sensor, SmO2 carries the
-reading. With two or three sensors, tHb shows how blood volume changed at
+reading. With several sensors, tHb shows how blood volume changed at
 each site. It is only ever read as a change within one site.
 
 ## 4. Modules
@@ -98,7 +98,7 @@ with it. Each free page is useful on its own.
 | 4 | Paid | Your personal baseline | Three references (easy value, hard-block value, refill), seven matched conditions, a 30-minute session at fixed watts, the log row, and when a change is a change | VO2max & Zones |
 | 5 | Paid | Intervals by reoxygenation | Recording the refill inside planned rests, and testing a longer rest only when there is a reason to | PRP |
 | 6 | Paid | Breakpoints and zones | Finding and checking a candidate breakpoint, then using it beside the zones the athlete already has | VO2max & Zones |
-| 7 | Paid | Limiter case studies | What SmO2 can suggest alone, what two or three sensors add, and what needs gas exchange and power | Full-Stack |
+| 7 | Paid | Limiter case studies | What SmO2 can suggest alone, what several sensors add, and what needs gas exchange and power | Full-Stack |
 | 8 | Paid | Routine and season | Which sessions to record, lining up files, and reading a season | Repeat tests |
 
 The order was settled with Sol in round one. Trust in the data (3, 4) comes
@@ -214,5 +214,5 @@ because few athletes own a sensor yet.
    package.
 2. Coaching scripts or athlete debriefs to use word for word, as in the swim
    framework's merge workspace.
-3. What is left of the 14 questions at the end of the course draft, mainly
-   questions 10 to 14.
+3. What is left of the questions at the end of the course draft: the four
+   cases (11), two points in question 7, and the smoothing setting (15).

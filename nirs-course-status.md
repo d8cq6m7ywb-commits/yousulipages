@@ -10,6 +10,30 @@ site/ history for diffs.
 
 ## Log
 
+### 2026-12-23: questions 10, 12, 13 and 14 answered
+
+The course draft now has:
+
+- Running: use a muscle that tires quickly. That is often the calf. The
+  outer thigh still works. The attachment advice now puts tape or adhesive
+  before a tighter strap.
+- Several sensors: Fred's own setup of up to four. Both outer thighs, a
+  deltoid or triceps as a comparison, and sometimes one calf. The page says
+  that the arm muscle also reacts in hard cycling (PMID 35431982).
+- Strange traces: Fred confirmed the checklist. Four more causes come from
+  Moxy's own support answers.
+- Smoothing: a Moxy 5 averages over ten seconds by default. This makes a
+  fast refill look slower. The reference record now has the setting.
+- Sensor depth: pages 3 to 12 of the 21-page owner's manual give no figure.
+  The rest could not be read. The published source stays.
+
+Half-recovery time will be added to Grepiac. The course uses a marked
+screenshot until then.
+
+Fred records with four Moxys in January 2027. Still open: question 11 (the
+four cases), two small points in question 7, whether he has done the three
+protocols on foot, and the smoothing setting on his sensors.
+
 ### 2026-12-23: framework brought in line with the draft
 
 `nirs-course-framework.md` now matches the course draft and is rewritten in
@@ -309,8 +333,9 @@ waits on his confirmation of the reference definitions.
 ## Next actions
 
 1. Fred records one 4 x 3-minute session with normal planned rests, on the
-   chosen route (Moxy, RideHC, Grepiac), then one with several sensors. Then
-   he answers questions 10 to 14 and reviews the draft.
+   chosen route (Moxy, RideHC, Grepiac), then one with all four
+   sensors (January 2027). Then he answers what is left of the questions and
+   reviews the draft.
 2. Apply the approved draft to the ten pages in `yousuli-web/`. Then run
    `scripts/check-course.py nirs --summary` (course-voice pass) before
    deploying. Then re-check the interactive plan against the pages.
