@@ -10,6 +10,59 @@ site/ history for diffs.
 
 ## Log
 
+### 2026-12-23: framework brought in line with the draft
+
+`nirs-course-framework.md` now matches the course draft and is rewritten in
+plainer language. What changed in it:
+
+- Module 5 no longer describes rest by readiness. Module 8 no longer uses
+  the FIT merger.
+- Modules 4 and 6 carry the new rules: repeat before calling a change, and
+  no best of three.
+- It no longer lists lactate as something the lab does. That line was
+  missed on 13 November.
+- The smallest change that stands clear of test error is corrected to 12 to
+  18 percentage points of SmO2 (PMID 37601168). The old text said "low-to-mid
+  teens of percent".
+- Choices that still need Fred's yes are marked "awaits Fred".
+
+The live pages are unchanged. They wait for Fred's review of the draft.
+
+### 2026-12-22: Astra and Opus 5.6 reviews, draft and quiz plan revised
+
+Two reviews of the 12 December draft: `nirs-course-review-astra.md` and
+`nirs-course-review-opus-2026-12-22.md`. `nirs-course-full-text.md` and
+`nirs-course-interactive.md` now follow both. The versions before this
+revision are beside them, ending in `.pre-astra-opus-2026-12-22.bak.md`.
+
+Not changed that day: any page in `yousuli-web/`, the framework, access
+control and the deploy. The live pages still carry the 2026-09-01 text plus
+the two November fixes below.
+
+Main changes, by module:
+
+- Landing page: a health callout before the hard sessions.
+- Module 1: a skinfold guideline of 12.5 mm for a Moxy, with its source.
+- Module 2: corrected warm-up dip and jagged-line explanations.
+- Module 3: the ritual is now "the start-up ritual". The strap video keeps
+  the same watts, and the tight take stays under a minute.
+- Module 4: five baselines in the first month, at watts that stay the same.
+  A number has changed only when a second session confirms it. The refill
+  is now half-recovery time and SmO2 at sixty seconds.
+- Module 5: a flat curve is never a reason to cut a planned rest on a
+  quality day. The trial has three stages, and most athletes should finish
+  at stage one.
+- Module 6: stages are judged from two short averages. Clear rules for
+  unreadable stages and for two tests that differ. No best of three.
+- Module 7: everything from one sensor counts as one signal.
+- Module 8: SmO2 is never moved to match power. Files from two devices are
+  lined up with something both recorded.
+
+Still open: the recording route needs a real test ride.
+
+Correction: the 12 December entry said the draft had 14 items for Fred. It
+had 12. The 14 were in the quiz plan.
+
 ### 2026-12-12: whole-draft revision against the Codex review
 
 Codex reviewed the course on 2026-12-11 and returned 15 findings
@@ -36,9 +89,9 @@ Main changes in the draft, by module:
   alert and a fixed recovery workload. "Rest by readiness" is gone.
 - Module 6: separates the by-eye settle-or-slide convention from two
   research methods. One is the zero-slope regression method (Hudgins et
-  al., MSSE 2026, PMID 41121574). The other is the visual running
-  breakpoints that failed against ventilatory thresholds (Fernández-Jarillo
-  et al., EJAP 2026).
+  al., MSSE 2026, PMID 41121574). The other is running breakpoints picked
+  by eye, which agreed poorly to moderately with ventilatory thresholds
+  (Fernández-Jarillo et al., EJAP 2026).
   Defines settled, sliding, unreadable and artefact. Fixes the grid across
   repeat tests. The candidate is one upper anchor, not a zone system.
 - Module 7: corrects the "both show up as a low number" physiology, labels
@@ -49,7 +102,7 @@ Main changes in the draft, by module:
 
 The draft ends with four working sections: revision notes for the
 interactive plan (applied), a table of 12 real traces (T1 to T12) and 5
-protocol cards the paid modules need, 14 numbered items for Fred, and a
+protocol cards the paid modules need, 12 numbered items for Fred, and a
 findings map.
 
 The previous versions of both files are in the session scratchpad only, not
@@ -171,17 +224,17 @@ Outstanding shot lists: twelve.
 | Module | Video | Core of the take |
 |---|---|---|
 | 3 | Finding the vastus lateralis | Landmarking, belly vs IT band, the two common mistakes |
-| 3 | Strap tension: wrong, wrong, right | Three live traces side by side. The money shot for the module |
-| 3 | The 60-second ritual, real time | One unbroken take, filmed before a real session. Now includes the both-channels check on the head unit (2026-12-12) |
+| 3 | Strap tension: wrong, wrong, right | Three live traces side by side at the same easy watts. The tight take stays under a minute, with a warning not to copy it (2026-12-22) |
+| 3 | The start-up ritual, real time | One unbroken take, however long it runs, filmed before a real session. Includes the both-channels check on the head unit (2026-12-22) |
 | 4 | The baseline session, ridden | The 30-minute protocol at fixed watts, power visible. The references pointed out live with their averaging windows (2026-12-12) |
 | 4 | Two sessions side by side | One meaningful comparison, one deliberately meaningless one |
-| 5 | A refill trial, ridden | Two filming days since 2026-12-12. First an observe session under planned rests, then a trial session with rests run to the flattening under a pre-set five-minute alert. Show the next rep's power as the thing that decides. Keep a cap-without-flattening in the edit if one happens. Note-to-self: film on a day the drift shows, do not fake it |
-| 5 | Two sets, two goals | Quality set with level tops against a fatigue-tolerance set with deliberate drift. Reuse both traces as module 7 case material |
-| 6 | The step test, ridden | Grid card in shot. Settling against sliding judged on the last two minutes of each stage. An unreadable stage left unresolved on camera. Fred's real breakpoint stays in even if unflattering (2026-12-12) |
-| 6 | Two tests and a verdict | Same grid, repeatability side by side, laid against existing power zones. Closes on a real lab chart with the result as it came out (permissioned data only, never mock) |
+| 5 | A refill trial, ridden | One filming day (2026-12-22). Stage one with normal planned rests: where the curve went flat and how much rest was left, then the next rep's power. Film stage two only if stage one calls for it. Do not pick a day because drift is expected |
+| 5 | Two sets, two goals | Quality set with full planned rests against a fatigue-tolerance set with short rests, with rep powers. Reuse both traces in module 7 |
+| 6 | The step test, ridden | Grid card in shot. Stages judged from the two short averages, against the easy stages of the same test. A borderline stage stays unreadable on camera, and the extra stage confirms the slide (2026-12-22) |
+| 6 | Two tests and a verdict | Same grid, the two-test rule applied out loud, laid against existing power zones. Closes on a real lab chart with the result as it came out (permissioned data only, never mock) |
 | 7 | Reading two real sets, out loud | Reuses module 5's two traces. For each: what it suggests, then two alternatives, ending on the next test. Note-to-self: say "I do not know yet" at least once and mean it |
-| 8 | The whole workflow, end to end | Ritual with both channels, key session, file check, alignment check at the first hard effort, log row. The FIT merge step is gone (2026-12-12). Under four minutes and deliberately boring |
-| 8 | A season, in one screen | A real log across a block with the protocol version column. One material change judged against the spread of matched repeats, one inside-the-noise change. Includes a period where numbers went nowhere and training was still correct |
+| 8 | The whole workflow, end to end | Ritual with both channels, key session, file check, timestamps checked for gaps, log row. SmO2 falling after the power step is left alone (2026-12-22). Under four minutes |
+| 8 | A season, in one screen | A real log with the first five baselines and their range: one number outside with its repeat, one inside. Includes a period where numbers went nowhere and training was still correct (2026-12-22) |
 
 Beyond the videos, the draft lists 12 real traces (T1 to T12) and 5 protocol
 cards (recording setup, baseline session, refill trial, step test,
@@ -191,13 +244,16 @@ waits on his confirmation of the reference definitions.
 
 ## Review state
 
-- Fred: full course review pending, now that all eight modules exist. Since
-  2026-12-12 the thing to review is the revised draft
-  (`nirs-course-full-text.md`), not the pages. Its "Unresolved, for Fred"
-  list has 14 items. The recording route (item 4) and the reference
-  definitions (item 6) block the most downstream work.
+- Fred: full course review pending. The thing to review is the draft as
+  revised on 2026-12-22 (`nirs-course-full-text.md`), not the pages. It ends
+  with 14 questions for Fred. The first three block the most work: the
+  recording route and analysis tool, half-recovery time, and the main rule
+  in module 5.
+- Astra and Opus 5.6: reviews delivered 2026-12-22 and worked into the
+  draft. The findings map is at the end of the draft. The recording route
+  stays open until Fred tests it.
 - Codex: full review delivered 2026-12-11, 15 findings, all addressed in
-  the draft. The findings map is at the end of the draft.
+  the draft. That findings map is in the 2026-12-22 backup.
 - Modules 7-8: reviewed by Sol (round six, all corrections applied and
   verified live) and by Fable (five consistency fixes, applied). They await
   Fred's complete course review.
@@ -232,8 +288,9 @@ waits on his confirmation of the reference definitions.
 
 ## Next actions
 
-1. Fred reviews the revised draft and answers its 14 open items (the
-   recording route and the reference definitions first).
+1. Fred records one 4 x 3-minute session with normal planned rests, on the
+   route to support. Then Fred reviews the draft and answers its 14
+   questions, the first three first.
 2. Apply the approved draft to the ten pages in `yousuli-web/`. Then run
    `scripts/check-course.py nirs --summary` (course-voice pass) before
    deploying. Then re-check the interactive plan against the pages.

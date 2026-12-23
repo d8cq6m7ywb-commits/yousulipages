@@ -1,178 +1,213 @@
-# NIRS course framework — "Muscle Oxygen in Practice"
+# NIRS course framework: "Muscle Oxygen in Practice"
 
-Course strategy: audience, positioning, learning architecture, evidence
-boundaries. **Operational state (what is built, URLs, shot lists, next
-actions) lives in `nirs-course-status.md`**, so this document can stay true
-for months at a time. Canonical copy: `site/` (git-tracked); the repo-root
-copy is a working mirror.
+Course strategy: audience, positioning, module order and what the evidence
+allows. What is built, URLs, shot lists and next actions are in
+`nirs-course-status.md`. The canonical copy of this file is in `site/`
+(git-tracked). The repo-root copy is a working mirror.
 
-Rewritten clean 2026-08-31 after Sol's second review flagged drift from
-incremental patching. Decisions below are current; superseded text is gone
-rather than annotated.
+Updated 2026-12-23 to match the course draft of 2026-12-22, which follows
+the Codex, Astra and Opus 5.6 reviews. Fred has not reviewed that draft yet,
+so the choices marked "awaits Fred" can still change.
 
 ---
 
 ## 1. Positioning
 
-Outcome-led, not technology-led. Title: **Muscle Oxygen in Practice**.
-Tagline: *Train by the muscle*. Sales line: *Stop staring at SmO2. Learn to
-use it to pace intervals, judge recovery, and close in on what is limiting
-you.* ("Close in", not "understand": one sensor narrows the field, module 7
-and the lab finish the job, and the sales copy must not promise otherwise.) Anchor of the sales page: **"You saw your curve. Now learn what to do
-with it."** A practical decision-making course, not general NIRS education.
+Title: **Muscle Oxygen in Practice**. Tagline: *Train by the muscle*.
 
-The pitch in one line: almost nobody teaches athletes how to actually use a
-muscle-oxygen sensor; we use them every week in the lab; that gap is the
-course.
+Sales line: *Stop staring at SmO2. Learn to read intervals with it, watch
+recovery with it, and close in on what is limiting you.* Keep "close in". One
+sensor narrows the options, and module 7 and the lab do the rest. The sales
+copy must not promise more than that.
+
+The sales page is built around this line: **"You saw your curve. Now learn
+what to do with it."** The course is about making training decisions. It is
+not general NIRS education.
+
+The pitch: almost nobody teaches athletes how to use a muscle-oxygen sensor.
+We use them every week in the lab. The course fills that gap.
 
 ## 2. Audience
 
-Endurance athletes who own a consumer NIRS sensor (Moxy, Train.Red or
-similar) or are deciding whether to buy one, plus lab clients who have seen
-their own curves in a test and want to keep training with them.
+Three groups of endurance athletes:
 
-**Demonstrations are cycling-led** because that is how Fred films them and
-because the trainer makes live traces filmable. **The interpretation principles transfer across sports; site selection,
-protocol details and sport-specific meaning require adaptation**: where a
-protocol needs a sport-specific change (surface, site, how to hold a steady
-effort), the module says so explicitly rather than leaving the runner to
-guess. Swim NIRS is named honestly as mostly a lab matter.
+- They own a consumer NIRS sensor (Moxy, Train.Red or similar).
+- They are deciding whether to buy one. Module 1 has a pinch test to do
+  before spending the money.
+- They saw their own curves in a lab test and want to keep training with
+  them.
 
-Device scope: Moxy-led, sensor-aware. Demonstrations use Moxy because that is
-what the lab runs; the physiology applies broadly, but values and behaviour
-differ between devices and the course says so.
+**The demonstrations and protocols are cycling-led** (awaits Fred). Fred
+films on a trainer, and a trainer holds the workload steady. How to read a
+trace carries over to other sports. Sensor site and protocol details need
+changes, so each protocol has a running note. The note says what changes on
+foot and what Fred has not tested there. Swim NIRS mostly stays in the lab.
 
-## 3. The spine
+**The course is Moxy-led.** The lab runs Moxy, so the demonstrations use it.
+The physiology applies to other sensors. Values and behaviour differ between
+devices, and the course says so.
 
-> **SmO2 is a window onto the local balance between oxygen arriving and
-> oxygen being used, the muscle's bank account read through the skin.
-> Falling means spending beats supply; climbing means supply has caught up.**
+## 3. The main idea
 
-The qualifier is part of the spine, not a footnote: it is a *window*, and
-what you see through it also depends on the sensor's setup, the tissue in the
-light path, and whether today is comparable to yesterday. The trace becomes
-actionable only when setup, workload and comparison conditions are
-controlled, which is why placement (module 3) and the personal baseline
-(module 4) are foundations of the paid arc rather than housekeeping.
+> **SmO2 is the live balance in the muscle's oxygen account. Blood delivers
+> deposits and working muscle makes withdrawals. Falling usually means the
+> muscle is spending faster than blood is delivering. Climbing means delivery
+> caught up, demand eased, or both.**
 
-The hybrid-car story from the DARK page stays consistent: battery = W', gas
-engine = aerobic supply, SmO2 = the gauge on how hard the engine room is
-being drained.
+Two limits always go with it:
 
-House differentiator, stated honestly: **"Feel gives you one signal. The
-curve gives you another. Good decisions come from knowing when to trust each
-one."**
+1. What you see also depends on where the sensor sits, the tissue it looks
+   through, and whether today is comparable to yesterday. This is why
+   placement (module 3) and the baseline (module 4) come first in the paid
+   modules.
+2. SmO2 is an estimate of saturation. It does not measure how fast oxygen
+   arrives, how fast the muscle uses it, how much work is left, or W'.
 
-**Multi-signal stance (Fred, binding):** the course approaches NIRS the way
-the lab does, as one instrument in an assessment stack beside breath-by-breath
-gas exchange (VO2Master), lactate and power/pace. SmO2 is taught as strongest
-in company and honest about what it cannot resolve alone; module 7 formalises
-this, and the free landing page states it up front.
+The hybrid-car story from the DARK page still fits. The battery is W', the
+gas engine is aerobic supply, and SmO2 is the gauge on how hard the engine
+is being drained. The gauge does not read the battery.
 
-## 4. Module architecture
+What sets the course apart, as module 1 says it: **"Feel gives you
+one signal. The curve gives you another, with its own noise. Good decisions
+come from knowing when to trust each one."**
 
-Free tier teaches interpretation; paid tier teaches application. The free
-pages each deliver a real win but leave the reader asking "how do I apply
-this to MY training."
+**More than one signal (Fred, binding).** The course uses NIRS the way the
+lab does, beside breath-by-breath gas exchange (VO2Master) and power or pace.
+At home that means SmO2 beside power, heart rate and feel. Everything from
+one sensor counts as one signal: SmO2, tHb, the refill and the baseline
+library. The course never presents blood lactate as something the lab does
+(Fred, 2026-11-13). Teaching text about lactate is fine.
 
-| # | Tier | Module | The one thing it teaches | Lab tie-in |
+**tHb has a real job (Fred, 2026-11-08).** With one sensor, SmO2 carries the
+reading. With two or three sensors, tHb shows how blood volume changed at
+each site. It is only ever read as a change within one site.
+
+## 4. Modules
+
+The free modules teach how to read a trace. The paid modules teach what to do
+with it. Each free page is useful on its own.
+
+| # | Tier | Module | What it teaches | Lab tie-in |
 |---|---|---|---|---|
-| 1 | Free | What the sensor sees | SmO2/tHb plainly; what NIRS is NOT | science page |
-| 2 | Free | Reading a trace | The four shapes, the three real traces, signal vs artefact | any test report |
-| 3 | Paid | Placement, repeatability, signal quality | Site choice, the pinch test, strap pressure failing both directions, marking, the 60-second ritual | extra-NIRS add-on |
-| 4 | Paid | Your personal baseline | Three references (settled value, working floor, refill signature), six matched conditions, a repeatable 30-minute baseline session, the log row | VO2max & Zones |
-| 5 | Paid | Intervals by reoxygenation | The refill as a practical, noisy-but-useful ready cue; rest by readiness, not clock alone | PRP |
-| 6 | Paid | Breakpoints and zones | Finding and verifying a candidate upper breakpoint, then deciding whether it deserves use as an anchor (evidence boundary below) | VO2max & Zones |
-| 7 | Paid | Limiter case studies | What SmO2 can SUGGEST alone; what requires lactate + VO2 before concluding | Full-Stack |
-| 8 | Paid | Routine and season tracking | SmO2 into your files (fit-merge), season tracking, re-test triggers | Grepiac, fit-merge |
+| 1 | Free | What the sensor sees | SmO2 and tHb in plain words, four things NIRS is not, and the pinch test | Science page |
+| 2 | Free | Reading a trace | The four shapes, and signal against artefact | Any test report |
+| 3 | Paid | Placement, recording, repeatability | Site choice, skinfold, strap pressure, marking, the start-up ritual, and getting both channels into a file you can check | Extra NIRS site add-on |
+| 4 | Paid | Your personal baseline | Three references (easy value, hard-block value, refill), seven matched conditions, a 30-minute session at fixed watts, the log row, and when a change is a change | VO2max & Zones |
+| 5 | Paid | Intervals by reoxygenation | Recording the refill inside planned rests, and testing a longer rest only when there is a reason to | PRP |
+| 6 | Paid | Breakpoints and zones | Finding and checking a candidate breakpoint, then using it beside the zones the athlete already has | VO2max & Zones |
+| 7 | Paid | Limiter case studies | What SmO2 can suggest alone, what two or three sensors add, and what needs gas exchange and power | Full-Stack |
+| 8 | Paid | Routine and season | Which sessions to record, lining up files, and reading a season | Repeat tests |
 
-Ordering rationale (settled with Sol, round one): trust-building (3, 4) opens
-the paid arc before application (5, 6), analysis (7), and routine (8). The
-free pair stays interpretation-first because module 2 already carries the
-signal-vs-artefact material.
+The order was settled with Sol in round one. Trust in the data (3, 4) comes
+before use (5, 6), analysis (7) and routine (8).
 
-Every module ends the same way: **what you just learned · what decision it
-helps you make · one protocol to run · what to record · when NOT to trust the
-result.**
+Every paid module ends with the same five lines: what you just learned, what
+decision it helps you make, one protocol to run, what to record, and when not
+to trust the result.
 
-### Evidence boundaries (bind the writing, module by module)
+### What the evidence allows, by module
 
-- **Module 6 must teach the breakpoint as a candidate threshold, not
-  automatically VT1 or VT2.** Published agreement between SmO2 breakpoints
-  and ventilatory/lactate thresholds is protocol-, device- and
-  population-dependent: Sol's review cites a small mixed cycling/running
-  study (n=10) reporting only moderate agreement with systematic
-  underestimation (PMC9465744) alongside a 90-elite-cyclist study reporting
-  strong agreement with the second lactate threshold under one specific
-  device and protocol (PMID 35021246). The module's honest frame: find your
-  breakpoint, verify it against feel and performance, and treat lab
-  confirmation as the upgrade, which is also the natural VO2max & Zones
-  tie-in. Two 2025 primary studies from Sol's reviews point the same
-  direction, that method and protocol matter: weak-to-moderate agreement with
-  ventilatory thresholds and notable individual variability in one (Arnet et
-  al., PMID 39778576), excellent reliability under a specific four-stage
-  zero-slope protocol in the other (PMID 41121574). Neither validates
-  Yousuli's home protocol specifically, so the module labels its stage
-  lengths, resets and increments as a coaching convention, states that the
-  result is a candidate upper training anchor and not the validated
-  equivalent of VT1, VT2, lactate threshold or critical power, and carries a
-  precommitted agreement rule: two ramps agree when they bracket the same
-  step; disagreement rides a third with a two-of-three verdict; all three
-  differing is a no-anchor outcome, never an average.
-- **Module 5 must frame refill gating as an unvalidated coaching heuristic,
-  never a readiness test.** Reported day-to-day variation of post-exercise
-  reoxygenation indices is large (Buchheit et al., PMID 21771251, CVs in the
-  tens of percent), and no study validates starting intervals off the refill.
-  The module's stance: one experimental cue used alongside planned recovery,
-  repeat output and feel, with the athlete recording whether it improves
-  session quality before letting it change any prescription. Within-session
-  comparisons are less confounded than between-day ones, not "safe". **This
-  boundary propagates into module 8**: season tracking may present the
-  rest-duration series only as an experimental series conditional on
-  demonstrated repeatability, never as the course's preferred metric, and it
-  does not displace baseline sessions or ordinary performance data.
-- **Modules 3-4 respect meaningful-change thresholds.** Wearable SmO2 can
-  hold decent relative reliability while individual comparisons still need a
-  materially-larger-than-noise change before they mean anything (test-retest
-  work reports minimum detectable changes in the low-to-mid teens of percent,
-  PMID 37601168, device- and protocol-specific). Course copy avoids exact
-  thresholds and teaches "material shift under matched conditions" instead.
-  **This propagates into module 8's season reading**: small movements cannot
-  be confidently distinguished from measurement variation, several agreeing
-  observations are a repeated pattern worth investigating rather than a
-  finding, and season changes are judged "large and consistent enough to
-  investigate", never simply "real".
-- **Module 7 stays case-study framed.** SmO2 alone cannot reliably separate
-  delivery from utilisation; the module teaches what it can suggest and when
-  Full-Stack-style multi-signal testing is required before concluding.
-- **Modules 3-4 lean on the reliability literature**: adipose thickness and
-  measurement conditions materially affect NIRS readings (Sol cites
-  PMID 39572450, PMID 11410110), which is exactly why placement and baseline
-  are foundational.
-- Sitewide rule inherited from the explainer pages: no invented numbers, no
-  claims beyond what the lab actually does.
+These limits bind the writing.
+
+**Modules 1 and 3: tissue thickness.** The layer over the muscle changes the
+reading (van Beekvelt et al. 2001, PMID 11410110, and Stuer et al. 2025,
+PMID 39572450). The working guideline is a skinfold of no more than half the
+distance between the light and the far detector, which is 12.5 mm on a Moxy.
+It comes from Barstow 2019, as cited in Arnold, Yogev et al. 2024
+(PMID 39206382). In that study seven of 21 trained cyclists were over it at
+the thigh, all of them women. Going over it says nothing about fitness, and
+the page must say so. Publishing the figure on a free page awaits Fred.
+
+**Module 4: when a number has changed.** In 21 trained cyclists on a Moxy,
+SmO2 at a fixed workload had to move by 12 to 18 percentage points before one
+athlete's difference stood clear of the test's own error (Yogev et al. 2023,
+PMID 37601168). The page gives that as a sense of size, never as the
+athlete's threshold. The rule for the athlete:
+
+- Ride five baselines in the first three to four weeks, at fixed watts, then
+  one every eight to twelve weeks (coaching convention, awaits Fred).
+- A reading outside the range of those five is a reason to repeat the
+  session within a week.
+- Two in a row on the same side is a change. It does not say why.
+
+**Module 5: the refill is an experiment, not a readiness test.** On a quality
+day, a flat curve is never a reason to cut a planned rest short (awaits
+Fred). In Arnold, Yogev et al. 2024 the outer thigh was halfway back in 8 to
+17 seconds and reached its peak inside a 60-second rest, even after the
+hardest stage. Recovery times also vary from test to test. The coefficient of
+variation was 16.8 to 37.3 percent in Buchheit et al. 2011 (PMID 21771251),
+and 14 to 15 percent within athletes at the thigh in Arnold. A short search
+of PubMed and Europe PMC found no study that starts reps off the refill. So
+the module has three stages: observe with planned rests, let the curve set a
+longer rest, then ride that same rest fixed without the sensor deciding. Most
+athletes should finish at stage one. "Rest by readiness" is gone and must not
+come back.
+
+**Module 6: the breakpoint is a candidate.** It is never presented as VT1,
+VT2, lactate threshold or critical power. The studies disagree, and method
+and population explain part of that:
+
+- Hudgins et al. 2026 (PMID 41121574): very repeatable, with regression on
+  the rectus femoris in four 4-minute stages.
+- Salas-Montoro et al. 2022 (PMID 35021246): no average difference from the
+  second lactate threshold in 90 elite cyclists, on one device and one
+  protocol.
+- Arnet et al. 2025 (PMID 39778576): weak to moderate agreement with
+  ventilatory thresholds.
+- Feldmann et al. 2022 (PMID 36157967): moderate agreement in ten athletes,
+  with SmO2 points tending to sit below the ventilatory thresholds.
+- Fernández-Jarillo et al. 2026 (doi 10.1007/s00421-026-06357-9): poor to
+  moderate agreement in running, with points picked by eye.
+
+None of them tests our home protocol. The stage length, resets, increments
+and reading rules are labelled as coaching convention. Two tests on the same
+grid that land on the same step give a candidate. Neighbouring steps give a
+wider range. Anything further apart gives no candidate. There is no best of
+three. The athlete keeps the zones they already train with.
+
+**Module 7: teaching patterns, not diagnoses.** One local saturation signal
+cannot separate delivery from use. The module turns a trace into a hypothesis
+and picks the next test that could prove it wrong. The cases are labelled as
+teaching patterns until Fred supplies real ones.
+
+**Module 8: the same limits across a season.** Module 4's repeat rule decides
+whether a number changed. Why it changed is a separate question, and the
+sensor does not answer it. The refill record is optional and is not a fitness
+score. SmO2 is never moved to match power. Files from two devices are lined
+up with something both recorded.
+
+The course does not recommend the FIT merger on the Yousuli site for this.
+The merger joins one activity that was split in time. It does not combine
+two recordings made at the same time, and it does not carry SmO2 or tHb.
+
+**All modules.** No invented numbers, and no claims beyond what the lab does.
+The landing page and the hard sessions carry a health line (awaits Fred).
 
 ## 5. Format (binding)
 
 The Programs page promises video, worksheets and calculators for every
-program. The paid tier meets that bar: short videos (Fred on camera showing
-practice; drafts carry placeholder blocks with shot lists until footage
-exists), annotated traces, printable protocol cards. Free pages may stay text
-plus figures.
+program. The paid modules meet that with short videos of Fred, annotated real
+traces and printable protocol cards. Drafts carry placeholder blocks with
+shot lists until the footage exists. Free pages can stay text plus figures.
 
 ## 6. Commercial
 
-Free teaser + paid course (Option A, decided). Distribution: included with
-PRP and Full-Stack packages, included in relevant coaching memberships, sold
-standalone worldwide. Sensor rental/loaner is a separate lab package, never a
-course prerequisite. Payment via Wix link for now; delivery as unlisted
-noindex pages, like the explainers. Role: authority product and bridge (free
-guide -> paid course -> lab test or coaching -> Grepiac), deliberately not
-the mainstream flagship, because sensor ownership is still a narrow audience.
+Free modules plus a paid course (Option A, decided). The paid course is
+included with the PRP and Full-Stack packages and with the relevant coaching
+memberships. It is also sold on its own worldwide. Sensor rental is a
+separate lab package and is never required for the course.
+
+Payment is by Wix link for now. The paid pages stay unlisted and noindex.
+
+The course builds authority and leads people from the free guide to the paid
+course, then to a lab test, coaching or Grepiac. It is not the main course,
+because few athletes own a sensor yet.
 
 ## 7. Open questions for Fred
 
-1. Rental/loaner block pricing and logistics (the plan assumes it exists as a
-   separate package; details are Fred's).
-2. Anything from coaching scripts or athlete debriefs to fold in verbatim,
-   per the swim framework's merge-workspace pattern.
+1. Sensor rental: price and logistics. This plan assumes it is a separate
+   package.
+2. Coaching scripts or athlete debriefs to use word for word, as in the swim
+   framework's merge workspace.
+3. The choices marked "awaits Fred" above. They are in the 14 questions at
+   the end of the course draft.
