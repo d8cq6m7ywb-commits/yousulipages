@@ -24,9 +24,30 @@ plainer language. What changed in it:
 - The smallest change that stands clear of test error is corrected to 12 to
   18 percentage points of SmO2 (PMID 37601168). The old text said "low-to-mid
   teens of percent".
-- Choices that still need Fred's yes are marked "awaits Fred".
+- It lists what Fred has agreed.
 
-The live pages are unchanged. They wait for Fred's review of the draft.
+### 2026-12-23: Fred answers questions 1 to 9
+
+Questions 1 to 9 are answered and in the draft:
+
+- The recording route is Moxy, RideHC to record, Grepiac to read the file.
+  The route was checked in the code of both apps, not on a ride. It still
+  needs one test ride with one sensor and one with several.
+- Neither app gives half-recovery time yet. The course uses a marked
+  screenshot until one does.
+- Agreed: the module 5 rest rule, the baseline schedule, the skinfold
+  guideline on the free page, the name "start-up ritual" and the advice
+  tables.
+- Module 5 now says what a pattern "may indicate". Module 7 says to check
+  placement and repeat, on a day without poor sleep, fatigue or stress when
+  possible.
+- The health lines are stronger: stop immediately, get medical help, get a
+  check-up.
+- The bike is used because the environment is easier to control. The rules
+  apply to any endurance sport.
+
+Still open: two small points in question 7, questions 10 to 14, and the test
+ride. The live pages are unchanged.
 
 ### 2026-12-22: Astra and Opus 5.6 reviews, draft and quiz plan revised
 
@@ -246,9 +267,8 @@ waits on his confirmation of the reference definitions.
 
 - Fred: full course review pending. The thing to review is the draft as
   revised on 2026-12-22 (`nirs-course-full-text.md`), not the pages. It ends
-  with 14 questions for Fred. The first three block the most work: the
-  recording route and analysis tool, half-recovery time, and the main rule
-  in module 5.
+  with 14 questions for Fred. He answered 1 to 9 on 2026-12-23, apart from
+  two small points in question 7.
 - Astra and Opus 5.6: reviews delivered 2026-12-22 and worked into the
   draft. The findings map is at the end of the draft. The recording route
   stays open until Fred tests it.
@@ -289,8 +309,8 @@ waits on his confirmation of the reference definitions.
 ## Next actions
 
 1. Fred records one 4 x 3-minute session with normal planned rests, on the
-   route to support. Then Fred reviews the draft and answers its 14
-   questions, the first three first.
+   chosen route (Moxy, RideHC, Grepiac), then one with several sensors. Then
+   he answers questions 10 to 14 and reviews the draft.
 2. Apply the approved draft to the ten pages in `yousuli-web/`. Then run
    `scripts/check-course.py nirs --summary` (course-voice pass) before
    deploying. Then re-check the interactive plan against the pages.

@@ -7,7 +7,8 @@ allows. What is built, URLs, shot lists and next actions are in
 
 Updated 2026-12-23 to match the course draft of 2026-12-22, which follows
 the Codex, Astra and Opus 5.6 reviews. Fred has not reviewed that draft yet,
-so the choices marked "awaits Fred" can still change.
+but on 2026-12-23 Fred agreed the main rules, the advice and the health
+lines.
 
 ---
 
@@ -37,13 +38,15 @@ Three groups of endurance athletes:
 - They saw their own curves in a lab test and want to keep training with
   them.
 
-**The demonstrations and protocols are cycling-led** (awaits Fred). Fred
-films on a trainer, and a trainer holds the workload steady. How to read a
-trace carries over to other sports. Sensor site and protocol details need
-changes, so each protocol has a running note. The note says what changes on
+**The demonstrations and protocols use a bike on a trainer**, because the
+environment is much easier to control. The rules apply to any endurance
+sport, running included (Fred, 2026-12-23). Sensor site and protocol details
+need changes, so each protocol has a running note. The note says what changes on
 foot and what Fred has not tested there. Swim NIRS mostly stays in the lab.
 
 **The course is Moxy-led.** The lab runs Moxy, so the demonstrations use it.
+The supported route is RideHC to record and Grepiac to read the file (Fred,
+2026-12-23). It still needs a test ride.
 The physiology applies to other sensors. Values and behaviour differ between
 devices, and the course says so.
 
@@ -116,7 +119,7 @@ distance between the light and the far detector, which is 12.5 mm on a Moxy.
 It comes from Barstow 2019, as cited in Arnold, Yogev et al. 2024
 (PMID 39206382). In that study seven of 21 trained cyclists were over it at
 the thigh, all of them women. Going over it says nothing about fitness, and
-the page must say so. Publishing the figure on a free page awaits Fred.
+the page must say so. Fred agreed to publish the figure on the free page.
 
 **Module 4: when a number has changed.** In 21 trained cyclists on a Moxy,
 SmO2 at a fixed workload had to move by 12 to 18 percentage points before one
@@ -125,14 +128,14 @@ PMID 37601168). The page gives that as a sense of size, never as the
 athlete's threshold. The rule for the athlete:
 
 - Ride five baselines in the first three to four weeks, at fixed watts, then
-  one every eight to twelve weeks (coaching convention, awaits Fred).
+  one every eight to twelve weeks (coaching convention).
 - A reading outside the range of those five is a reason to repeat the
   session within a week.
 - Two in a row on the same side is a change. It does not say why.
 
 **Module 5: the refill is an experiment, not a readiness test.** On a quality
-day, a flat curve is never a reason to cut a planned rest short (awaits
-Fred). In Arnold, Yogev et al. 2024 the outer thigh was halfway back in 8 to
+day, a flat curve is never a reason to cut a planned rest short (Fred,
+2026-12-23). In Arnold, Yogev et al. 2024 the outer thigh was halfway back in 8 to
 17 seconds and reached its peak inside a 60-second rest, even after the
 hardest stage. Recovery times also vary from test to test. The coefficient of
 variation was 16.8 to 37.3 percent in Buchheit et al. 2011 (PMID 21771251),
@@ -181,7 +184,9 @@ The merger joins one activity that was split in time. It does not combine
 two recordings made at the same time, and it does not carry SmO2 or tHb.
 
 **All modules.** No invented numbers, and no claims beyond what the lab does.
-The landing page and the hard sessions carry a health line (awaits Fred).
+The landing page and the hard sessions carry a health line. The stop line
+says to stop immediately, get medical help and get a check-up (Fred,
+2026-12-23).
 
 ## 5. Format (binding)
 
@@ -209,5 +214,5 @@ because few athletes own a sensor yet.
    package.
 2. Coaching scripts or athlete debriefs to use word for word, as in the swim
    framework's merge workspace.
-3. The choices marked "awaits Fred" above. They are in the 14 questions at
-   the end of the course draft.
+3. What is left of the 14 questions at the end of the course draft, mainly
+   questions 10 to 14.
