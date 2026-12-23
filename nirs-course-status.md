@@ -44,8 +44,11 @@ Later the same day, questions 7 and 11 closed:
   rests gave no more power.
 - Same targets at a lower effort "may indicate progress".
 
-Still open: whether Fred has done the three protocols on foot, the smoothing
-setting on his sensors, and the new warm-up comparison.
+Fred has done the three protocols on foot many times, so no running note says
+"untested". He agreed to the warm-up comparison: ten to twenty minutes, closer
+to twenty for athletes over 40.
+
+Still open: the smoothing setting on his sensors.
 
 ### 2026-12-23: framework brought in line with the draft
 

@@ -216,5 +216,5 @@ because few athletes own a sensor yet.
    package.
 2. Coaching scripts or athlete debriefs to use word for word, as in the swim
    framework's merge workspace.
-3. What is left of the questions at the end of the course draft: running tests
-   on foot (10), the smoothing setting (15) and the warm-up comparison (16).
+3. What is left of the questions at the end of the course draft: the smoothing
+   setting on Fred's Moxys (15).
