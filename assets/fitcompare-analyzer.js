@@ -109,34 +109,119 @@ function getSpeedLabel() { return speedMode === "pace" ? "Pace" : "Speed"; }
 // 4. TIME ALIGNMENT
 // ═══════════════════════════════════════════════════════════════
 
+/** The usual time between two records: one second for most devices, a few
+ *  seconds for a watch that saves only when something changes. */
+function usualStep(ts) {
+  const steps = [];
+  for (let i = 1; i < ts.length; i++) if (ts[i] > ts[i - 1] && ts[i - 1] != null) steps.push(ts[i] - ts[i - 1]);
+  steps.sort((a, b) => a - b);
+  return steps.length ? Math.min(15, steps[Math.floor(steps.length * 0.9)]) : 1;
+}
+
+/** A series at every second asked for. Between two records it runs on in a
+ *  straight line. Only a gap that is clearly longer than usual stays empty, and
+ *  counts as a dropout: a ride with a record every 5 seconds had 719 of them
+ *  (calculators audit CT-125). */
+function bySecond(ts, series, times) {
+  if (!Array.isArray(ts) || !Array.isArray(series)) return null;
+  const at = [], v = [];
+  ts.forEach((t, i) => { if (t != null) { at.push(t); v.push(series[i] ?? null); } });
+  const longest = Math.max(3, 2 * usualStep(at));
+  let i = 0;
+  return times.map((t) => {
+    while (i + 1 < at.length && at[i + 1] <= t) i++;
+    if (!at.length) return null;
+    const gap = at[i + 1] - at[i];
+    if (t >= at[i] && gap <= longest) {
+      if (v[i] != null && v[i + 1] != null) {
+        return t === at[i] ? v[i] : Math.round((v[i] + (v[i + 1] - v[i]) * (t - at[i]) / gap) * 1000) / 1000;
+      }
+      return t - at[i] <= at[i + 1] - t ? v[i] : v[i + 1];
+    }
+    const near = t - at[i] <= at[i + 1] - t || i + 1 >= at.length || t < at[i] ? i : i + 1;
+    return Math.abs(at[near] - t) <= 1 ? v[near] : null;
+  });
+}
+
+/** The seconds at which both devices saved a record of their own. Two devices
+ *  are compared there, and not on what was filled in between. Null: at every
+ *  second, as with two devices that record every second. */
+function sharedSeconds(tsA, tsB, times) {
+  const own = [tsA, tsB].filter((ts) => usualStep(ts) > 1).map((ts) => new Set(ts.map(Math.round)));
+  if (!own.length) return null;
+  const both = times.map((t) => own.every((seconds) => seconds.has(Math.round(t))));
+  return both.filter(Boolean).length >= 60 ? both : null;
+}
+
 /** How many seconds the clock of `other` is ahead of the clock of `ref`.
  *
- *  Both are laid side by side by their clock times first. The shift was taken
- *  from the first second of each file, and with the wrong sign: a device that
- *  was started 20 seconds later was moved by 40, and a good sensor looked bad
- *  (calculators audit CT-111, 24 December 2026). Another shift counts only when
- *  it at least halves what the two disagree on. */
+ *  Both are laid side by side by their clock times first: a device that was
+ *  started 20 seconds later is no other clock (CT-48, CT-111). Another shift
+ *  counts only when the two then clearly agree, and it at least halves what they
+ *  disagree on. A clock can be hours off, so every shift at which the files
+ *  share half of the shorter one is tried in steps of 5 seconds, and the best
+ *  few then second by second (CT-124). */
 function clockShift(ref, other, tsRef, tsOther, maxShiftSec) {
   if (!ref || !other) return 0;
-  const bySecond = new Map();
-  tsOther.forEach((t, i) => { if (t != null && other[i] != null) bySecond.set(Math.round(t), other[i]); });
+  const a = tsRef.filter((t) => t != null), b = tsOther.filter((t) => t != null);
+  if (!a.length || !b.length) return 0;
+  const [startA, endA, startB, endB] = [a[0], a[a.length - 1], b[0], b[b.length - 1]].map(Math.round);
+  const seconds = [];
+  for (let t = startB; t <= endB; t++) seconds.push(t);
+  const values = bySecond(tsOther, other, seconds);
   const agree = (shift) => {
-    let n = 0, a = 0, b = 0, aa = 0, bb = 0, ab = 0;
+    let n = 0, x1 = 0, y1 = 0, xx = 0, yy = 0, xy = 0;
     for (let i = 0; i < ref.length; i++) {
-      const x = ref[i], y = x == null || tsRef[i] == null ? undefined : bySecond.get(Math.round(tsRef[i]) + shift);
-      if (y === undefined) continue;
-      n++; a += x; b += y; aa += x * x; bb += y * y; ab += x * y;
+      const x = ref[i], y = x == null || tsRef[i] == null ? null : values[Math.round(tsRef[i]) + shift - startB];
+      if (y == null) continue;
+      n++; x1 += x; y1 += y; xx += x * x; yy += y * y; xy += x * y;
     }
-    const spread = Math.sqrt((n * aa - a * a) * (n * bb - b * b));
-    return n >= 60 && spread > 0 ? (n * ab - a * b) / spread : null;
+    const spread = Math.sqrt((n * xx - x1 * x1) * (n * yy - y1 * y1));
+    return n >= 60 && spread > 0 ? (n * xy - x1 * y1) / spread : null;
   };
   const now = agree(0);
   let best = now ?? -1, shift = 0;
-  for (let s = -maxShiftSec; s <= maxShiftSec; s++) {
-    const r = agree(s);
-    if (r !== null && r > best) { best = r; shift = s; }
+  const look = (middle, reach, least) => {
+    for (let d = 0; d <= reach; d++) {
+      for (const s of d ? [middle - d, middle + d] : [middle]) {
+        const r = agree(s);
+        if (r !== null && r > best + 1e-6 && r > least) { best = r; shift = s; }
+      }
+    }
+  };
+  look(0, maxShiftSec, 0.7);
+  for (const middle of likelyShifts(ref, tsRef, startA, endA, values, startB)) look(middle, 8, 0.8);
+  return shift && (now === null || 1 - best < (1 - now) / 2) ? shift : 0;
+}
+
+/** The three shifts at which two files look most alike in steps of 5 seconds. */
+function likelyShifts(ref, tsRef, startA, endA, values, startB) {
+  const inSteps = (length, each) => {
+    const sum = new Array(Math.floor(length / 5) + 1).fill(0), n = new Array(sum.length).fill(0);
+    each((second, v) => { const k = Math.floor(second / 5); if (v != null && k >= 0 && k < sum.length) { sum[k] += v; n[k]++; } });
+    return sum.map((v, k) => (n[k] ? v / n[k] : null));
+  };
+  const a = inSteps(endA - startA, (add) => ref.forEach((v, i) => { if (tsRef[i] != null) add(Math.round(tsRef[i]) - startA, v); }));
+  const b = inSteps(values.length - 1, (add) => values.forEach((v, i) => add(i, v)));
+  // Two minutes that happen to look alike prove nothing: half of the shorter file must take part.
+  const half = Math.max(12, Math.min(a.length, b.length) / 2), found = [];
+  for (let lag = Math.ceil(half - a.length); lag <= b.length - half; lag++) {
+    let n = 0, x1 = 0, y1 = 0, xx = 0, yy = 0, xy = 0;
+    for (let i = Math.max(0, -lag); i < a.length && i + lag < b.length; i++) {
+      const x = a[i], y = b[i + lag];
+      if (x == null || y == null) continue;
+      n++; x1 += x; y1 += y; xx += x * x; yy += y * y; xy += x * y;
+    }
+    const spread = Math.sqrt((n * xx - x1 * x1) * (n * yy - y1 * y1));
+    if (n >= half / 2 && spread > 0) found.push([(n * xy - x1 * y1) / spread, lag]);
   }
-  return best > 0.5 && (now === null || 1 - best < (1 - now) / 2) ? shift : 0;
+  found.sort((p, q) => q[0] - p[0]);
+  const top = [];
+  for (const [, lag] of found) {
+    if (top.every((other) => Math.abs(other - lag) > 2)) top.push(lag);
+    if (top.length === 3) break;
+  }
+  return top.map((lag) => startB - startA + 5 * lag);
 }
 
 /** The first measure that both devices have: power says most about the time. */
@@ -169,38 +254,23 @@ function alignTimeSeries(dataA, dataB, dataC, dtSec, offsetB, offsetC) {
   const tEnd = Math.min(...allEnds.filter(t => t != null));
 
   if (!Number.isFinite(tStart) || !Number.isFinite(tEnd) || tEnd <= tStart) {
-    throw new Error("No overlapping time range between files.");
+    throw new Error("The files have no time in common. They may be two different sessions, or the clock of one device is wrong.");
   }
 
   const times = [];
   for (let t = tStart; t <= tEnd; t += dtSec) times.push(t);
 
-  function resample(timestamps, series) {
-    if (!Array.isArray(timestamps) || !Array.isArray(series)) return null;
-    const out = new Array(times.length).fill(null);
-    let idx = 0;
-    for (let j = 0; j < times.length; j++) {
-      const target = times[j];
-      while (idx + 1 < timestamps.length &&
-        Math.abs(timestamps[idx + 1] - target) < Math.abs(timestamps[idx] - target)) {
-        idx++;
-      }
-      if (timestamps[idx] != null && Math.abs(timestamps[idx] - target) <= dtSec) {
-        out[j] = series[idx];
-      }
-    }
-    return out;
-  }
-
   // Keep speed in raw m/s — convert at display time only
   const fields = ["power", "heartRate", "speed", "cadence", "altitude"];
   const result = { times, A: {}, B: {}, C: {} };
+  const valid = (ts) => ts.filter(t => t != null);
+  result.both = { B: sharedSeconds(tA, valid(tB_adj), times), C: dataC ? sharedSeconds(tA, valid(tC_adj), times) : null };
 
   for (const f of fields) {
-    result.A[f] = resample(dataA.timestamps, dataA[f]);
-    result.B[f] = resample(tB_adj, dataB[f]);
+    result.A[f] = bySecond(dataA.timestamps, dataA[f], times);
+    result.B[f] = bySecond(tB_adj, dataB[f], times);
     if (dataC) {
-      result.C[f] = resample(tC_adj, dataC[f]);
+      result.C[f] = bySecond(tC_adj, dataC[f], times);
     } else {
       result.C[f] = null;
     }
@@ -257,7 +327,7 @@ function basicStats(series, metricKey) {
   return { count, mean, min, max, std, zeroCount, zeroPct: (zeroCount / count) * 100, dropoutCount, dropoutPct: (dropoutCount / series.length) * 100 };
 }
 
-function pairwiseComparison(base, other, metricKey) {
+function pairwiseComparison(base, other, metricKey, both) {
   if (!Array.isArray(base) || !Array.isArray(other)) return null;
 
   let diffSum = 0, absDiffSum = 0, sqDiffSum = 0, relDiffSum = 0;
@@ -268,7 +338,7 @@ function pairwiseComparison(base, other, metricKey) {
 
   for (let i = 0; i < base.length; i++) {
     const a = base[i], b = other[i];
-    if (a == null || b == null) continue;
+    if (a == null || b == null || (both && !both[i])) continue;
     if (metricKey === "heartRate" && (a === 0 || b === 0)) continue;
 
     const diff = b - a;
@@ -317,7 +387,16 @@ function pairwiseComparison(base, other, metricKey) {
 
   const pattern = classifyDisagreement(meanDiff, mae, rmse, correlation, driftPerMinute, dropoutRuns, diffs, metricKey);
 
-  return { meanDiff, mae, rmse, meanRelPct, correlation, driftPerMinute, dropoutRuns, sampleCount: diffCount, pattern };
+  return { meanDiff, meanBase: sumX / corrN, mae, rmse, meanRelPct, correlation, driftPerMinute, dropoutRuns, sampleCount: diffCount, pattern };
+}
+
+/** True when the two devices do not follow each other at this shift. Their
+ *  numbers then say nothing about a sensor. */
+function outOfStep(a, b, both) {
+  const seen = ["power", "heartRate", "cadence", "speed"].map((key) => pairwiseComparison(a[key], b[key], key, both))
+    .filter((c) => c && c.correlation != null && c.sampleCount >= 60);
+  return seen.length > 0 && seen[0].correlation < 0.5 && seen[0].rmse > 0.1 * seen[0].meanBase
+    && !seen.some((c) => c.correlation >= 0.8);
 }
 
 function classifyDisagreement(meanDiff, mae, rmse, corr, driftPerMin, dropoutRuns, diffs, metricKey) {
@@ -346,7 +425,8 @@ function classifyDisagreement(meanDiff, mae, rmse, corr, driftPerMin, dropoutRun
     issues.push({ type: "dropout", severity: dropoutRuns > 10 ? "high" : "moderate", desc: `${dropoutRuns} dropout segments detected` });
   }
 
-  if (mae > 0 && rmse / mae > th.smoothRatio) {
+  // Below the offset that counts as good agreement, the shape of the difference says nothing.
+  if (rmse > th.offset && rmse / mae > th.smoothRatio) {
     issues.push({ type: "smoothing", severity: "low", desc: "One source appears smoother/more averaged" });
   }
 
@@ -597,6 +677,7 @@ function renderDiffChart(data, metricDef) {
 
   const hasBA = Array.isArray(serA) && Array.isArray(serB);
   const hasCA = Array.isArray(serA) && Array.isArray(serC);
+  const apart = (dev, i) => data.both[dev] && !data.both[dev][i];
 
   if (!hasBA && !hasCA) {
     if (diffCharts[metricDef.key]) { diffCharts[metricDef.key].destroy(); diffCharts[metricDef.key] = null; }
@@ -610,7 +691,7 @@ function renderDiffChart(data, metricDef) {
   const datasets = [];
 
   if (hasBA) {
-    const diffBA = serA.map((a, i) => (a != null && serB[i] != null) ? serB[i] - a : null);
+    const diffBA = serA.map((a, i) => (a != null && serB[i] != null && !apart("B", i)) ? serB[i] - a : null);
     datasets.push({
       label: `${deviceLabels.B} − ${deviceLabels.A}`,
       data: diffBA,
@@ -621,7 +702,7 @@ function renderDiffChart(data, metricDef) {
   }
 
   if (hasCA) {
-    const diffCA = serA.map((a, i) => (a != null && serC[i] != null) ? serC[i] - a : null);
+    const diffCA = serA.map((a, i) => (a != null && serC[i] != null && !apart("C", i)) ? serC[i] - a : null);
     datasets.push({
       label: `${deviceLabels.C} − ${deviceLabels.A}`,
       data: diffCA,
@@ -974,6 +1055,12 @@ function renderSummary(data) {
     <thead><tr><th>Metric</th><th>Comparison</th><th>Mean Diff</th><th>Mean Diff %</th><th>MAE</th><th>RMSE</th><th>Correlation</th><th>Drift/min</th><th>Samples</th></tr></thead><tbody>`;
 
   const diagnosisItems = [];
+  // A clock that is off makes a good sensor look bad: no verdict then (CT-124).
+  const lost = {};
+  for (const dev of ["B", "C"]) {
+    lost[dev] = outOfStep(data.A, data[dev], data.both[dev]);
+    if (lost[dev]) diagnosisItems.push({ label: "Time", device: deviceLabels[dev], pattern: [{ type: "correlation", severity: "high", desc: `Does not follow ${deviceLabels.A}. The clock of one device can be wrong, or one of the sensors. Change the offset until the curves lie on each other, and read the numbers after that.` }] });
+  }
 
   for (const { key, label, unit } of metricDefs) {
     for (const otherKey of ["B", "C"]) {
@@ -981,7 +1068,7 @@ function renderSummary(data) {
       const serOther = data[otherKey][key];
       if (!Array.isArray(serA) || !Array.isArray(serOther)) continue;
 
-      const comp = pairwiseComparison(serA, serOther, key);
+      const comp = pairwiseComparison(serA, serOther, key, data.both[otherKey]);
       if (!comp) continue;
 
       html += `<tr>
@@ -996,7 +1083,7 @@ function renderSummary(data) {
         <td>${comp.sampleCount}</td>
       </tr>`;
 
-      diagnosisItems.push({ label, device: deviceLabels[otherKey], pattern: comp.pattern });
+      if (!lost[otherKey]) diagnosisItems.push({ label, device: deviceLabels[otherKey], pattern: comp.pattern });
     }
   }
 
@@ -1075,6 +1162,14 @@ function updateOffsetDisplay() {
   if (cVal) cVal.textContent = `${manualOffsets.C >= 0 ? "+" : ""}${manualOffsets.C}s`;
 }
 
+/** The slider reaches two minutes to each side, also of a clock that is an hour off. */
+function setSlider(slider, value) {
+  if (!slider) return;
+  slider.min = Math.min(-120, value - 120);
+  slider.max = Math.max(120, value + 120);
+  slider.value = value;
+}
+
 function autoAlignFiles() {
   const refData = parsedFiles.A;
   if (!refData) return;
@@ -1089,8 +1184,8 @@ function autoAlignFiles() {
 
   const sliderB = document.getElementById("offsetB");
   const sliderC = document.getElementById("offsetC");
-  if (sliderB) sliderB.value = manualOffsets.B;
-  if (sliderC) sliderC.value = manualOffsets.C;
+  setSlider(sliderB, manualOffsets.B);
+  setSlider(sliderC, manualOffsets.C);
   updateOffsetDisplay();
 }
 
@@ -1184,8 +1279,8 @@ function resetTool() {
 
   const sliderB = document.getElementById("offsetB");
   const sliderC = document.getElementById("offsetC");
-  if (sliderB) sliderB.value = 0;
-  if (sliderC) sliderC.value = 0;
+  setSlider(sliderB, 0);
+  setSlider(sliderC, 0);
   updateOffsetDisplay();
 }
 
