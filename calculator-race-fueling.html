@@ -1247,16 +1247,42 @@
   /* Somebody without a test can take a rough average for their size: 15 ml per kg
      an hour (506 athletes of many sports: 15.3, SD 6.8 ml/kg/h; Baker et al. 2016,
      J Sports Sci 34:358). About one in five sweats less than 60 % of that, so a plan on the
-     average replaces 60 % of it at most, and says nothing about the body weight at
+     average has a drinking target of 60 % of it at most, and says nothing about the body weight at
      the finish: "drink more" would be advice from a guess. */
   const SWEAT_AVERAGE={mlPerKg:15,sd:6.8,drink:0.6,minKg:30,maxKg:200};
   function averageSweat(sport,mlPerKg=SWEAT_AVERAGE.mlPerKg){
     const kg=+$('weight').value,mult=CONDITIONS[$('conditions').value][sport+'Mult'];
     return kg>=SWEAT_AVERAGE.minKg&&kg<=SWEAT_AVERAGE.maxKg?(kg*mlPerKg*mult/1000).toFixed(1):'';
   }
+  /** ml an hour that a plan can give somebody of this size without knowing their rate. */
+  function carefulMl(sport){return(+averageSweat(sport)||0.7)*SWEAT_AVERAGE.drink*1000;}
   function averageFor(){return['bike','run'].filter(sport=>['none','example','wrong'].includes(sweatState(sport)));}
   function fillAverage(sports){
     sports.forEach(sport=>{const id=sport==='bike'?'sweatBike':'sweatRun';$(id).value=averageSweat(sport);$(id+'From').value='average';});
+  }
+  /* What the hour plan gives to drink, against what this person sweats. The cups of
+     the run stations stood on top of the flasks and nothing looked at the sum: 48 kg
+     got 4.8 L on a run with a target of 0.7 L, under a green bar (audit CT-99, 24 Dec
+     2026). On a rough average the most is 60 % of it. Null without a sweat rate. */
+  function drinkCheck(race,ath,given){
+    if(noSweatRate().length)return null;
+    const share=ath.drinkMost||{},most={bike:ath.sweatBike*race.bikeMin/60*1000*(share.bike??1),run:ath.sweatRun*race.runMin/60*1000*(share.run??1)};
+    most.all=most.bike+most.run+race.swimMin/60*400;
+    const over=given.all-most.all,room=Math.max(150,0.05*most.all);
+    return{given,most,average:Object.keys(share).length>0,legs:['bike','run'].filter(s=>given[s]-most[s]>room),
+      level:over>Math.min(1000,(ath.weight||50)*20)?'red':over>room?'yellow':''};
+  }
+  function drinkWarning(c){
+    const ml=n=>`${fmt(Math.round(n/10)*10)} ml`,legs=c.legs.length?c.legs:['bike','run'].filter(s=>c.given[s]>0);
+    const less={run:`The run gives ${ml(c.given.run)}: take fewer cups at its stations, or pass some of them.`,bike:`The bike gives ${ml(c.given.bike)}: drink less from the bottles there.`};
+    const fix=legs.map(s=>less[s]).join(' ');
+    if(!c.level)return c.legs.length?`<strong>More to drink on the ${c.legs.join(' and the ')} than ${c.average?'a plan from an average should give':'you sweat there'}.</strong> Over the whole race it stays below. ${fix}`:'';
+    return c.average?`<strong>Too much to drink for a plan from an average: ${ml(c.given.all)}, and ${ml(c.most.all)} is the most.</strong> You may sweat less than the average. Drinking more than you sweat is dangerous in a long race. ${fix}`
+      :`<strong>More to drink than you sweat: ${ml(c.given.all)}, for a sweat loss of about ${ml(c.most.all)}.</strong> That is dangerous in a long race. ${fix}`;
+  }
+  function weightColour(lossKg,pct){
+    if(lossKg<0)return -lossKg>1||-pct>2?'#ef4444':-lossKg>0.2?'#eab308':'#22c55e';
+    return pct<2?'#22c55e':pct<3.5?'#eab308':'#ef4444';
   }
   function weightUnknown(){return noSweatRate().length?'without a sweat rate':sweatIs('average').length?'from a rough average':'';}
   function sweatRate(sport){return['none','wrong'].includes(sweatState(sport))?0:+$(sport==='bike'?'sweatBike':'sweatRun').value;}
@@ -1346,7 +1372,7 @@
   /* ── RENDERING ────────────────────────────────────────────────── */
   function renderSummary(t,race){
     const b=t.burns;const choT=Math.round(t.choBikeHr*(race.bikeMin/60)+t.choRunHr*(race.runMin/60));
-    const bwCls=Math.abs(t.bwLossPct)<2?'color:#22c55e':Math.abs(t.bwLossPct)<3.5?'color:#eab308':'color:#ef4444';
+    const bwCls='color:'+weightColour(t.bwLossKg,t.bwLossPct);
     const noRate=noSweatRate();
     const drink=(sport,ml,na)=>noRate.includes(sport)?'no sweat rate, no target':`${fmt(ml)} ml/h • Na ~${Math.round(na)} mg/h`;
     const notYours=sweatIs('example').length?'<p style="color:#b91c1c;font-weight:700">From an example sweat rate, not yours</p>':sweatIs('average').length?'<p style="color:#b45309;font-weight:700">From a rough average for this body size</p>':'';
@@ -1363,16 +1389,21 @@
     const example=sweatIs('example'),average=sweatIs('average'),none=sweatIs('none'),wrong=sweatIs('wrong'),w=[];
     if(example.length)w.push({cls:'warning-red',msg:`<strong>The sweat rate is an example, not yours (${of(example)}).</strong> Do not drink by this plan. Somebody who sweats less would drink far too much, and that is dangerous in a long race. Do a sweat test, or type your own rate. Empty the box for a plan without drinking targets.`});
     if(average.length){const kg=$('weight').value,[less,more]=[-1,1].map(way=>averageSweat(average[0],SWEAT_AVERAGE.mlPerKg+way*SWEAT_AVERAGE.sd));
-      w.push({cls:'warning-yellow',msg:`<strong>The sweat rate is a rough average for ${kg} kg, not a measured one (${of(average)}).</strong> People of this size differ a lot: about two in three sweat between ${less} and ${more} L/h, the others even less or more. So the plan replaces ${SWEAT_AVERAGE.drink*100}% of the average at most. Drink when you are thirsty, and never force yourself to drink to keep to the plan. A sweat test gives your own rate.`});}
+      w.push({cls:'warning-yellow',msg:`<strong>The sweat rate is a rough average for ${kg} kg, not a measured one (${of(average)}).</strong> People of this size differ a lot: about two in three sweat between ${less} and ${more} L/h, the others even less or more. So the drinking target is ${SWEAT_AVERAGE.drink*100}% of the average at most. Drink when you are thirsty, and never force yourself to drink to keep to the plan. A sweat test gives your own rate.`});}
     if(none.length)w.push({cls:'warning-red',msg:`<strong>No sweat rate for the ${none.join(' and the ')}, so there is no drinking target.</strong> Do a sweat test, type your own rate, or take a rough average for your body size.`});
     if(wrong.length)w.push({cls:'warning-red',msg:`<strong>This sweat rate can not be right (${of(wrong)}).</strong> The box takes liters an hour, for example 0.8. Nobody sweats more than ${SWEAT_MOST}.`});
     return w;
   }
-  function renderWarnings(t,ath){
-    const w=sweatWarnings();
+  function renderWarnings(t,ath,drunk,given){
+    const w=sweatWarnings(),unsure=given?noSweatRate().filter(s=>given[s]>0):[];
+    if(drunk&&drinkWarning(drunk))w.unshift({cls:drunk.level==='red'?'warning-red':'warning-yellow',msg:drinkWarning(drunk)});
+    if(unsure.length){
+      const hour=s=>given[s]/(given[s+'Min']/60),ten=n=>fmt(Math.round(n/10)*10),lot=unsure.filter(s=>hour(s)>1.15*carefulMl(s));
+      w.push({cls:lot.length?'warning-red':'warning-yellow',msg:`${lot.length?`<strong>A lot to drink on the ${lot.join(' and the ')}.</strong> `:''}Without a sweat rate the page does not know how much you can drink. This hour plan gives ${unsure.map(s=>`${ten(hour(s))} ml an hour on the ${s}`).join(' and ')}.${lot.length?` For your body size, ${lot.map(s=>`${ten(carefulMl(s))} ml on the ${s}`).join(' and ')} is a careful amount. Take fewer cups or bottles.`:''} Drink when you are thirsty.`});
+    }
     const example=sweatIs('example'),line=$('sweatSource');
     line.textContent=example.length?`${example.length===2?'Both rates are':`The ${example[0]} rate is`} an example, not yours. Type your own, or empty the box.`
-      :sweatIs('average').length?`Rough average for ${$('weight').value} kg, not a measured rate. The plan replaces ${SWEAT_AVERAGE.drink*100}% of it at most.`
+      :sweatIs('average').length?`Rough average for ${$('weight').value} kg, not a measured rate. The drinking target is ${SWEAT_AVERAGE.drink*100}% of it at most.`
       :noSweatRate().length?'Without a sweat rate the plan has no drinking target.':'';
     line.style.color=example.length?'#b91c1c':'#b45309';
     $('sweatAverage').hidden=!averageFor().length;
@@ -1389,7 +1420,7 @@
     if(weightUnknown()){
       // Without every rate the change of weight is not known.
     } else if(t.bwLossKg < -1){
-      w.push({cls:'warning-yellow',msg:`Projected fluid gain of ${fmt(Math.abs(t.bwLossKg),1)} kg (${fmt(Math.abs(t.bwLossPct),1)}% BW), intake exceeds sweat loss. Hyponatremia risk, especially with low-sodium fluids. Reduce fluid intake or shift toward higher-sodium products (PH 1000 / 1500, Mortal Mix, salt tabs).`});
+      if(!drunk)w.push({cls:'warning-yellow',msg:`Projected fluid gain of ${fmt(Math.abs(t.bwLossKg),1)} kg (${fmt(Math.abs(t.bwLossPct),1)}% BW), intake exceeds sweat loss. Hyponatremia risk, especially with low-sodium fluids. Reduce fluid intake or shift toward higher-sodium products (PH 1000 / 1500, Mortal Mix, salt tabs).`});
     } else if(t.bwLossPct>3.5){
       w.push({cls:'warning-red',msg:`Projected BW loss ${fmt(t.bwLossPct,1)}% exceeds safe threshold (&gt;3.5%). Increase fluid intake or reduce sweat rate expectations.`});
     } else if(t.bwLossPct>2.5){
@@ -1578,7 +1609,12 @@
     const ath=getAthlete(),race=getRace(),hyd=getHydration(),trans=getTrans();
     const stations=getStations(race),carry=getCarry(),autoTabs=$('autoUseTabs').checked;
     const t=computeTargets(race,ath,hyd);
-    renderSummary(t,race);renderWarnings(t,ath);renderPace(race);
+    renderPace(race);
+    // Without a sweat rate a leg has no target; its own bottles are still
+    // drunk, evenly: their carbohydrates counted as 0 g and the page asked for 12 more
+    // gels (CT-100). Station bottles fill up to a careful amount and no further.
+    const noRate=noSweatRate(),goal=(sports,n)=>sports.some(s=>noRate.includes(s))?'\u2014':fmt(n,0);
+    const evenly=(bots,min)=>min>0?bots.reduce((s,b)=>s+b.ml,0)/min:0,stationBots=[];
     const{bikeMLhr,runMLhr,choBikeHr,choRunHr,bikeNaHr,runNaHr}=t;
     const{swimMin,bikeMin,runMin,raceStartMin}=race;
 
@@ -1618,7 +1654,7 @@
     // BIKE
     const bikeStart=cursor;let bikeRem=bikeMin,mib=0,bikeTot=zero();
     const bikeAidT=stations.bike.enabled?aidTimes(bikeMin,stations.bike.freqMin):[];
-    function addBikeStation(){for(let i=0;i<3;i++){const k=stations.bike.drinks[i],c=stations.bike.counts[i];for(let j=0;j<c;j++)bBots.push(mkBottle(k));}}
+    function addBikeStation(){for(let i=0;i<3;i++){const k=stations.bike.drinks[i],c=stations.bike.counts[i];for(let j=0;j<c;j++)(noRate.includes('bike')?stationBots:bBots).push(mkBottle(k));}}
     let bikeHourIdx=0;
 
     while(bikeRem>0){
@@ -1628,7 +1664,8 @@
         const qS=bikeStart+mib+q*15,qM=Math.min(15,hm2-q*15);
         const abs=mib+q*15;const qE=abs+qM;
         if(bikeAidT.some(at=>at>=abs&&at<qE))addBikeStation();
-        const notes=mkNotes();const a2=sipBottles(bBots,hfT*(qM/hm2),notes);
+        const notes=mkNotes();let a2=sipBottles(bBots,noRate.includes('bike')?qM*evenly(bBots,bikeMin-abs):hfT*(qM/hm2),notes);
+        a2=add(a2,sipBottles(stationBots,carefulMl('bike')*qM/60-a2.fluid,notes));
         qs.push({qS,qM,add:a2,notes});
       }
       const hc=hrCons(qs);const gu=placeGelsFromPools(qs,hc,hcT,bikeGelPools);bGels-=gu;
@@ -1636,13 +1673,13 @@
       const fhc=hrCons(qs);
       for(let qi=0;qi<qs.length;qi++){const q=qs[qi];addRow(tb,q.qS,'seg-bike',`Bike ${legLabel(mib+qi*15,q.qM,bikeMin)}`,q.add,renderNotes(q.notes),'bike');}
       const hl=Math.floor(mib/60)+1;const lq=qs[qs.length-1];
-      addRow(tb,lq.qS+lq.qM,'seg-green',`Bike Hour ${hl} summary`,{cho:`${fmt(fhc.cho,0)} / ${fmt(hcT,0)}`,kcal:fhc.kcal,fluid:`${fmt(fhc.fluid,0)} / ${fmt(hfT,0)}`,na:`${fmt(fhc.na,0)} / ${fmt(hnT,0)}`,k:fhc.k,caf:fhc.caf},'','summary');
-      hourlyData.push({label:`Bike H${hl}`,cho:fhc.cho,choT:hcT,fluid:fhc.fluid,fluidT:hfT});
+      addRow(tb,lq.qS+lq.qM,'seg-green',`Bike Hour ${hl} summary`,{cho:`${fmt(fhc.cho,0)} / ${fmt(hcT,0)}`,kcal:fhc.kcal,fluid:`${fmt(fhc.fluid,0)} / ${goal(['bike'],hfT)}`,na:`${fmt(fhc.na,0)} / ${goal(['bike'],hnT)}`,k:fhc.k,caf:fhc.caf},'','summary');
+      hourlyData.push({label:`Bike H${hl}`,cho:fhc.cho,choT:hcT,fluid:fhc.fluid,fluidT:hfT,fluidMost:ath.sweatBike*hm2/60*1000*(ath.drinkMost.bike??1)});
       bikeTot=add(bikeTot,fhc);mib+=hm2;bikeRem-=hm2;bikeHourIdx++;
     }
     const bPC=choBikeHr*(bikeMin/60),bPM=bikeMLhr*(bikeMin/60),bPN=bikeNaHr*(bikeMin/60);
     const bikeLegTot = add(bikeTot, t1Add);
-    addRow(tb,bikeStart+bikeMin,'seg-green','Bike Total (incl. T1)',{cho:`${fmt(bikeLegTot.cho,0)} / ${fmt(bPC,0)}`,kcal:bikeLegTot.kcal,fluid:`${fmt(bikeLegTot.fluid,0)} / ${fmt(bPM,0)}`,na:`${fmt(bikeLegTot.na,0)} / ${fmt(bPN,0)}`,k:bikeLegTot.k,caf:bikeLegTot.caf},'','total');
+    addRow(tb,bikeStart+bikeMin,'seg-green','Bike Total (incl. T1)',{cho:`${fmt(bikeLegTot.cho,0)} / ${fmt(bPC,0)}`,kcal:bikeLegTot.kcal,fluid:`${fmt(bikeLegTot.fluid,0)} / ${goal(['bike'],bPM)}`,na:`${fmt(bikeLegTot.na,0)} / ${goal(['bike'],bPN)}`,k:bikeLegTot.k,caf:bikeLegTot.caf},'','total');
 
     const preRun=bikeStart+bikeMin;
     if(trans.t2On){const r=consumeTrans('t2');addRow(tb,preRun,'seg-trans',`T2 (${fmt(trans.t2Time,0)} min)`,r.add,r.note,'transition');t2Add=r.add;allTrans=add(allTrans,t2Add);}
@@ -1651,15 +1688,18 @@
     // RUN
     let runRem=runMin,mir=0,runTot=zero();
     const runAidT=stations.run.enabled?aidTimes(runMin,stations.run.freqMin):[];
+    const cupsMl=[0,1,2].reduce((s,i)=>s+stations.run.cups[i]*(P[stations.run.drinks[i]]?.fluid||0),0);
     let runHourIdx=0;
 
     while(runRem>0){
       const hm2=Math.min(60,runRem);const hfT=runMLhr*(hm2/60),hcT=choRunHr*(hm2/60),hnT=runNaHr*(hm2/60);
+      // The flasks fill what the cups of this hour leave open.
+      const flaskMl=Math.max(0,hfT-cupsMl*runAidT.filter(at=>at>=mir&&at<mir+hm2).length);
       const qs=[];
       for(let q=0;q<4&&q*15<hm2;q++){
         const qS=runStart+mir+q*15,qM=Math.min(15,hm2-q*15);
         const abs=mir+q*15;const qE=abs+qM;
-        const notes=mkNotes();const a2=sipBottles(rFlasks,hfT*(qM/hm2),notes);
+        const notes=mkNotes();const a2=sipBottles(rFlasks,noRate.includes('run')?qM*evenly(rFlasks,runMin-abs):flaskMl*(qM/hm2),notes);
         if(runAidT.some(at=>at>=abs&&at<qE)){
           for(let s=0;s<3;s++){const k=stations.run.drinks[s],cups=stations.run.cups[s];if(cups>0){const p=P[k];for(let c=0;c<cups;c++){a2.cho+=p.cho;a2.kcal+=p.kcal;a2.na+=p.na;a2.k+=p.k;a2.caf+=p.caf;a2.fluid+=p.fluid;addDN(notes,k,p.fluid);}}}
         }
@@ -1670,16 +1710,21 @@
       const fhc=hrCons(qs);
       for(let qi=0;qi<qs.length;qi++){const q=qs[qi];addRow(tb,q.qS,'seg-run',`Run ${legLabel(mir+qi*15,q.qM,runMin)}`,q.add,renderNotes(q.notes),'run');}
       const hl=Math.floor(mir/60)+1;const lq=qs[qs.length-1];
-      addRow(tb,lq.qS+lq.qM,'seg-green',`Run Hour ${hl} summary`,{cho:`${fmt(fhc.cho,0)} / ${fmt(hcT,0)}`,kcal:fhc.kcal,fluid:`${fmt(fhc.fluid,0)} / ${fmt(hfT,0)}`,na:`${fmt(fhc.na,0)} / ${fmt(hnT,0)}`,k:fhc.k,caf:fhc.caf},'','summary');
-      hourlyData.push({label:`Run H${hl}`,cho:fhc.cho,choT:hcT,fluid:fhc.fluid,fluidT:hfT});
+      addRow(tb,lq.qS+lq.qM,'seg-green',`Run Hour ${hl} summary`,{cho:`${fmt(fhc.cho,0)} / ${fmt(hcT,0)}`,kcal:fhc.kcal,fluid:`${fmt(fhc.fluid,0)} / ${goal(['run'],hfT)}`,na:`${fmt(fhc.na,0)} / ${goal(['run'],hnT)}`,k:fhc.k,caf:fhc.caf},'','summary');
+      hourlyData.push({label:`Run H${hl}`,cho:fhc.cho,choT:hcT,fluid:fhc.fluid,fluidT:hfT,fluidMost:ath.sweatRun*hm2/60*1000*(ath.drinkMost.run??1)});
       runTot=add(runTot,fhc);mir+=hm2;runRem-=hm2;runHourIdx++;
     }
     const rPC=choRunHr*(runMin/60),rPM=runMLhr*(runMin/60),rPN=runNaHr*(runMin/60);
     const runLegTot = add(runTot, t2Add);
-    addRow(tb,runStart+runMin,'seg-green','Run Total (incl. T2)',{cho:`${fmt(runLegTot.cho,0)} / ${fmt(rPC,0)}`,kcal:runLegTot.kcal,fluid:`${fmt(runLegTot.fluid,0)} / ${fmt(rPM,0)}`,na:`${fmt(runLegTot.na,0)} / ${fmt(rPN,0)}`,k:runLegTot.k,caf:runLegTot.caf},'','total');
+    addRow(tb,runStart+runMin,'seg-green','Run Total (incl. T2)',{cho:`${fmt(runLegTot.cho,0)} / ${fmt(rPC,0)}`,kcal:runLegTot.kcal,fluid:`${fmt(runLegTot.fluid,0)} / ${goal(['run'],rPM)}`,na:`${fmt(runLegTot.na,0)} / ${goal(['run'],rPN)}`,k:runLegTot.k,caf:runLegTot.caf},'','total');
 
     const raceAct=add(swimTot, add(bikeLegTot, runLegTot));
-    addRow(tb,runStart+runMin+1,'seg-green','Race Total',{cho:`${fmt(raceAct.cho,0)} / ${fmt(bPC+rPC,0)}`,kcal:raceAct.kcal,fluid:`${fmt(raceAct.fluid,0)} / ${fmt(bPM+rPM,0)}`,na:`${fmt(raceAct.na,0)} / ${fmt(bPN+rPN,0)}`,k:raceAct.k,caf:raceAct.caf},'','race-total');
+    // The weight at the finish goes by what the plan gives, not by its targets.
+    const given={bike:bikeLegTot.fluid,run:runLegTot.fluid,all:raceAct.fluid,bikeMin,runMin};
+    const drunk=drinkCheck(race,ath,given);
+    t.bwLossKg=t.totalSweatL-raceAct.fluid/1000;t.bwLossPct=ath.weight>0?t.bwLossKg/ath.weight*100:0;
+    renderSummary(t,race);renderWarnings(t,ath,drunk,given);
+    addRow(tb,runStart+runMin+1,'seg-green','Race Total',{cho:`${fmt(raceAct.cho,0)} / ${fmt(bPC+rPC,0)}`,kcal:raceAct.kcal,fluid:`${fmt(raceAct.fluid,0)} / ${goal(['bike','run'],bPM+rPM)}`,na:`${fmt(raceAct.na,0)} / ${goal(['bike','run'],bPN+rPN)}`,k:raceAct.k,caf:raceAct.caf},'','race-total');
 
     // Deficit warnings, append after leg totals are computed so the user
     // sees in plain text exactly how short bike / run are vs. target
@@ -1698,7 +1743,8 @@
       naAct:raceAct.na, naTgt:bPN+rPN,
       cafTotal:raceAct.caf, weight:ath.weight,
       actualFluidInL:raceAct.fluid/1000,
-      totalSweatL:t.totalSweatL
+      totalSweatL:t.totalSweatL,
+      tooMuch:drunk?drunk.level:''
     };
     renderScorecard(sc);
 
@@ -1722,7 +1768,7 @@
       bikeTabsLeft:[...bTC],
       runTabsUsed:[initRTC[0]-rTC[0],initRTC[1]-rTC[1]],
       runTabsLeft:[...rTC],
-      bottleMlLeft:bBots.reduce((s,b)=>s+b.ml,0),
+      bottleMlLeft:bBots.concat(stationBots).reduce((s,b)=>s+b.ml,0),
       flaskMlLeft:rFlasks.reduce((s,b)=>s+b.ml,0),
       bikeTabKeys:carry.bikeTabKeys, runTabKeys:carry.runTabKeys
     };
@@ -1815,7 +1861,7 @@
       const cp=d.choT>0?Math.min(100,(d.cho/d.choT)*100):0;
       const fp=d.fluidT>0?Math.min(100,(d.fluid/d.fluidT)*100):0;
       const cc=cp>=90?'#22c55e':cp>=75?'#eab308':'#ef4444';
-      const fc=fp>=90?'#22c55e':fp>=75?'#eab308':'#ef4444';
+      const fc=d.fluidMost>0&&d.fluid>1.1*d.fluidMost+50?'#ef4444':fp>=90?'#22c55e':fp>=75?'#eab308':'#ef4444';
       h+=`<div class="tl-row">
         <div class="tl-label">${d.label}</div>
         <div class="tl-bar"><div class="tl-fill" style="width:${cp}%;background:${cc}" title="${fmt(d.cho,0)}/${fmt(d.choT,0)} g"></div></div>
@@ -1946,6 +1992,7 @@
             <div><strong>Bike:</strong> ${fmtNum(t.choBikeHr)} g CHO • ${drink('bike', t.bikeMLhr, t.bikeNaHr)}</div>
             <div><strong>Run:</strong> ${fmtNum(t.choRunHr)} g CHO • ${drink('run', t.runMLhr, t.runNaHr)}</div>
             ${sweatIs('example').length ? '<div style="color:#b91c1c;font-weight:700;">The sweat rate is an example, not yours. Do not drink by this plan.</div>' : sweatIs('average').length ? `<div style="color:#b45309;font-weight:700;">The sweat rate is a rough average for ${$('weight').value} kg. Drink when you are thirsty, and never force yourself to drink to keep to the plan.</div>` : ''}
+            ${[...$('warnings').children].filter(w => /^(Too much|More|A lot) to drink/.test(w.textContent)).map(w => `<div style="color:#b91c1c;font-weight:700;">${w.textContent}</div>`).join('')}
             <div style="color:#666; margin-top:2px;">Caffeine strategy: <strong>${race.cafStrategy}</strong></div>
           `;
         }
@@ -2121,18 +2168,18 @@
     const cafMgKg=sc.weight>0?sc.cafTotal/sc.weight:0;
 
     const noRate=noSweatRate().length>0;
-    function scItem(label,act,tgt,unit,known=true){
+    function scItem(label,act,tgt,unit,known=true,tooMuch=''){
       if(!known)return`<div class="sc-item"><div class="sc-label">${label}</div><div class="sc-val">${fmt(act,0)} ${unit}</div><div class="sc-sub">no sweat rate, no target</div></div>`;
       const pct=tgt>0?(act/tgt)*100:100;
-      const color=pct>=90?'#22c55e':pct>=75?'#eab308':'#ef4444';
-      return`<div class="sc-item"><div class="sc-label">${label}</div><div class="sc-val">${fmt(act,0)}${unit?(' '+unit):''}</div><div class="sc-sub">${fmt(act,0)} / ${fmt(tgt,0)} (${fmt(pct,0)}%)</div><div class="sc-bar"><div class="sc-fill" style="width:${Math.min(100,pct)}%;background:${color}"></div></div></div>`;
+      const color=tooMuch?{red:'#ef4444',yellow:'#eab308'}[tooMuch]:pct>=90?'#22c55e':pct>=75?'#eab308':'#ef4444';
+      return`<div class="sc-item"><div class="sc-label">${label}</div><div class="sc-val">${fmt(act,0)}${unit?(' '+unit):''}</div><div class="sc-sub">${fmt(act,0)} / ${fmt(tgt,0)} (${fmt(pct,0)}%)${tooMuch?', too much':''}</div><div class="sc-bar"><div class="sc-fill" style="width:${Math.min(100,pct)}%;background:${color}"></div></div></div>`;
     }
-    const bwColor=Math.abs(actBWPct)<2?'#22c55e':Math.abs(actBWPct)<3.5?'#eab308':'#ef4444';
+    const bwColor=weightColour(actBWL,actBWPct);
     const cafColor=cafMgKg<3?'#22c55e':cafMgKg<6?'#eab308':'#ef4444';
 
     let h=`<div class="sc-grid">`;
     h+=scItem('CHO',sc.choAct,sc.choTgt,'g');
-    h+=scItem('Fluid',sc.fluidAct,sc.fluidTgt,'ml',!noRate);
+    h+=scItem('Fluid',sc.fluidAct,sc.fluidTgt,'ml',!noRate,sc.tooMuch);
     h+=scItem('Sodium',sc.naAct,sc.naTgt,'mg',!noRate);
     if(weightUnknown())h+=`<div class="sc-item"><div class="sc-label">BW change</div><div class="sc-val">–</div><div class="sc-sub">not known ${weightUnknown()}</div></div>`;
     else h+=`<div class="sc-item"><div class="sc-label">BW change</div><div class="sc-val" style="color:${bwColor}">${fmt(Math.abs(actBWL),1)} kg ${actBWL>=0?'loss':'gain'}</div><div class="sc-sub">${fmt(Math.abs(actBWPct),1)}% body weight</div></div>`;
