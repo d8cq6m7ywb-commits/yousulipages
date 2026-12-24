@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Boston qualifier · Yousuli calculators</title>
-  <meta name="description" content="2026 Boston Marathon qualifying time by age and gender, with finish-time comparison, downhill course index, and the realistic acceptance buffer above the BQ standard." />
+  <meta name="description" content="Boston Marathon qualifying time by age and gender for 2026 to 2028, with finish-time comparison, downhill course index, and how far under the standard you had to be to get in." />
 
   <link rel="icon" type="image/png" href="assets/yousuli-mountain.png" />
   <link rel="stylesheet" href="assets/yousuli.css" />
@@ -260,8 +260,8 @@
     <div class="ys-container">
       <span class="wf-eyebrow">Calculator &middot; Run</span>
       <h1 style="font-size: clamp(2rem, 4.6vw, 3.4rem);">Boston qualifier.</h1>
-      <div class="wf-subhead">2026 standards &middot; downhill index &middot; acceptance buffer</div>
-      <p class="lede" style="max-width: 660px;">Look up your 2026 Boston Marathon qualifying time by age and gender, see your race time vs the standard, and check whether your course&rsquo;s downhill drop changes your eligibility. Plus the part most calculators ignore: <strong>BQ time alone hasn&rsquo;t guaranteed entry since 2014</strong>, we tell you the realistic buffer too.</p>
+      <div class="wf-subhead">2026 to 2028 standards &middot; downhill index &middot; acceptance buffer</div>
+      <p class="lede" style="max-width: 660px;">Look up your Boston Marathon qualifying time by age and gender, see your race time vs the standard, and check whether your course&rsquo;s downhill drop changes your eligibility. Plus the part most calculators ignore: <strong>a qualifying time is often not enough</strong>. You see how far under it you had to be in the last races.</p>
       <div class="ys-btn-row" style="margin-top: 6px;">
         <a class="ys-btn ys-btn-coral" href="#tool">Use the calculator &darr;</a>
         <a class="ys-btn ys-btn-ghost" href="#how">The acceptance reality</a>
@@ -277,7 +277,7 @@
         <div class="bq-calc-host">
 
           <h3 style="margin-top: 0;">Find your qualifying time</h3>
-          <p class="ys-tool-pre">Pick age group + gender. The 2026 standards apply for races from <strong>September 1, 2024</strong> onward used in the 2026 registration cycle. Women and non-binary share standards.</p>
+          <p class="ys-tool-pre">Pick age group + gender. The standards are the same for the races of 2026, 2027 and 2028. Women and non-binary share standards.</p>
 
           <div class="field-grid">
             <div>
@@ -295,6 +295,7 @@
                 <option value="75-79">75–79</option>
                 <option value="80+">80+</option>
               </select>
+              <div class="field-help" id="raceDayNote"></div>
             </div>
             <div>
               <label>Gender</label>
@@ -307,7 +308,7 @@
           </div>
 
           <div class="bq-display" id="bqDisplay">
-            <span class="bq-label">2026 Boston qualifying time</span>
+            <span class="bq-label">Boston qualifying time</span>
             <span class="bq-time" id="outBq">—</span>
             <div class="bq-paces" id="outPaces">Pace @ BQ: <strong>—</strong> /km · <strong>—</strong> /mile</div>
           </div>
@@ -317,7 +318,7 @@
 
           <div class="field-grid">
             <div class="full">
-              <label>Marathon finish time (HH:MM:SS)</label>
+              <label>Marathon finish time (3:24 or 3:24:30)</label>
               <input type="text" id="finishTime" placeholder="e.g. 3:24:30" />
             </div>
             <div>
@@ -363,7 +364,7 @@
   <section class="wf-section alt">
     <div class="ys-container">
       <div class="ys-section-head">
-        <h2>Full 2026 standards</h2>
+        <h2>All standards, 2026 to 2028</h2>
         <div class="ys-rule"></div>
         <p>Your selected age group highlights in coral.</p>
       </div>
@@ -395,13 +396,15 @@
       <div class="ys-grid">
         <div class="ys-step">
           <div class="ys-step-num">01</div>
-          <h3>BQ-X cutoffs since 2014</h3>
-          <p>Boston has been over-subscribed every year since 2014. That means the BAA accepts the <em>fastest</em> qualifiers in each age group, not all of them. Recent cutoffs have ranged from <strong>BQ −1:39</strong> (2025 race) to <strong>BQ −5:29</strong> (2024 race). Plan to be <strong>~5–7 minutes under</strong> if you want a realistic shot.</p>
+          <h3>How far under you had to be</h3>
+          <p>When more runners apply than there are places, the BAA takes those who are furthest under their own standard.</p>
+          <p id="cutoffList"></p>
+          <p>Plan to be <strong>7 minutes under</strong>. Since 2014 only 2021, a smaller race, asked for more.</p>
         </div>
         <div class="ys-step">
           <div class="ys-step-num">02</div>
-          <h3>2026 standards = 5 min tighter</h3>
-          <p>The BAA tightened all standards by 5 minutes for the 2026 race onward. The intent: reduce the cutoff buffer needed. Early signs are it&rsquo;s working, but until we have several cycles of data, treat BQ-5 as the realistic target.</p>
+          <h3>5 minutes faster since 2026</h3>
+          <p>For the race of 2026 the BAA made the standards 5 minutes faster for everybody under 60. The cut-off went down for that race, but for 2027 it went up again. Five minutes under was not enough for 2024, 2025 and 2027.</p>
         </div>
         <div class="ys-step">
           <div class="ys-step-num">03</div>
@@ -419,12 +422,12 @@
     <div class="ys-container">
       <div class="ys-cta-card" style="display: block;">
         <div class="ys-meta" style="color: var(--wf-coral);">Coach note</div>
-        <h2 style="margin-top: 4px;">Train for BQ minus 7, race for BQ minus 5.</h2>
+        <h2 style="margin-top: 4px;">Aim for BQ minus 7.</h2>
         <p>Three patterns in athletes who get to Boston:</p>
         <ul class="ys-card-bullets" style="margin-top: 12px;">
           <li><strong>They pick the right qualifying race.</strong> Flat, fast, certified, weather-stable, well-supported. Boston-area marathoners disproportionately qualify at California International (CIM), Indianapolis, Chicago, or Berlin, not at hill challenges.</li>
           <li><strong>They build a buffer year.</strong> Hit BQ in the spring qualifier, sit on it through the registration window, don&rsquo;t race-bank-on a fall PR. Stress-free registration is worth the patience.</li>
-          <li><strong>They train for the standard, not the buffer.</strong> If you&rsquo;re shooting for BQ, train for BQ-7. If race-day execution gives you BQ-5, perfect. Aim too tight to the standard and a 1% bad day kills it.</li>
+          <li><strong>They train for the buffer, not the standard.</strong> If you&rsquo;re shooting for BQ, train for BQ-7. Aim too tight to the standard and a 1% bad day kills it.</li>
         </ul>
         <p style="margin-top: 12px;">For honest pacing targets at BQ effort: pair this with the <a href="https://www.yousuli.co/advancerunningpredictor" style="color: var(--wf-coral);" target="_top">Advanced running predictor</a> to convert your recent 5K / 10K / half into a marathon target. And lab testing gives you the metabolic crossover so race-day fueling doesn&rsquo;t become the limiter.</p>
         <div class="ys-btn-row" style="margin-top: 16px;">
@@ -527,7 +530,8 @@
     (function () {
       const $ = id => document.getElementById(id);
 
-      const BQ_2026 = {
+      // The same for the races of 2026, 2027 and 2028.
+      const BQ_STANDARD = {
         '18-34': { Male: '2:55:00', Female: '3:25:00', 'Non-Binary': '3:25:00' },
         '35-39': { Male: '3:00:00', Female: '3:30:00', 'Non-Binary': '3:30:00' },
         '40-44': { Male: '3:05:00', Female: '3:35:00', 'Non-Binary': '3:35:00' },
@@ -541,15 +545,43 @@
         '80+':   { Male: '4:50:00', Female: '5:20:00', 'Non-Binary': '5:20:00' }
       };
 
-      function parseTime(str) {
-        if (!str) return NaN;
-        const parts = String(str).trim().split(':').map(s => s.trim());
-        if (parts.some(p => p === '' || isNaN(Number(p)))) return NaN;
-        if (parts.length === 3) return Number(parts[0]) * 3600 + Number(parts[1]) * 60 + Number(parts[2]);
-        if (parts.length === 2) return Number(parts[0]) * 60 + Number(parts[1]);
-        if (parts.length === 1) return Number(parts[0]);
-        return NaN;
+      // Seconds under the standard that a runner needed. B.A.A., read on 24
+      // December 2026. 0: everybody with a standard got in. The list on the page
+      // and the advice both come from here.
+      const CUTOFFS = [
+        [2027, 317], [2026, 274], [2025, 411], [2024, 329], [2023, 0], [2022, 0], [2021, 467],
+        [2020, 99], [2019, 292], [2018, 203], [2017, 129], [2016, 148], [2015, 62], [2014, 98]
+      ];
+      const underText = s => `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+
+      // "3:24" is three hours 24 minutes: nobody runs a marathon in minutes.
+      function parseTime(str){
+        const m = /^(\d{1,2})[:.](\d{1,2})(?:[:.](\d{1,2}))?$/.exec((str || "").trim());
+        if(!m || +m[2] > 59 || +(m[3] || 0) > 59) return NaN;
+        return (+m[1])*3600 + (+m[2])*60 + (+(m[3] || 0));
       }
+
+      // The race that a result of today counts for: registration closes in
+      // September, and the race is on the third Monday of April.
+      function nextRaceDay(today){
+        const late = today.getMonth() > 8 || (today.getMonth() === 8 && today.getDate() > 15);
+        const year = today.getFullYear() + (late ? 2 : 1);
+        const first = new Date(year, 3, 1).getDay();            // 0 = Sunday
+        return new Date(year, 3, 1 + (8 - first) % 7 + 14);
+      }
+      function adviceFor(buffer){
+        if(buffer < 0) return `<span style="color:#dc2626;">Slower than the standard.</span> You can not register with this time.`;
+        const recent = CUTOFFS.slice(0, 5), words = ([y, s]) => s ? `${y} (${underText(s)})` : `${y} (no cut-off)`;
+        const yes = recent.filter(c => buffer >= c[1]), no = recent.filter(c => buffer < c[1]);
+        if(!no.length){
+          const never = CUTOFFS.filter(c => buffer < c[1]);
+          return `<span style="color:#16a34a;">Strong buffer.</span> Enough in each of the last five races` +
+            (never.length ? `. Not enough for ${never.map(words).join(", ")}.` : `, and in every race since ${CUTOFFS[CUTOFFS.length-1][0]}.`);
+        }
+        const start = buffer >= CUTOFFS[0][1] ? `<span style="color:#d97706;">Marginal.</span>` : `<span style="color:#dc2626;">Tight buffer.</span>`;
+        return `${start} Enough for ${yes.map(words).join(", ")}. Not enough for ${no.map(words).join(", ")}.`;
+      }
+
       function fmtTime(s) {
         s = Math.max(0, Math.round(s));
         const h = Math.floor(s / 3600);
@@ -573,7 +605,7 @@
       function showBQ() {
         const age = $('ageGroup').value;
         const g = $('gender').value;
-        const t = BQ_2026[age][g];
+        const t = BQ_STANDARD[age][g];
         const secs = parseTime(t);
         $('outBq').textContent = t;
         $('outPaces').innerHTML = 'Pace @ BQ: <strong>' + pacePer(42.195, secs) + '</strong> /km · <strong>' + pacePer(26.2188, secs) + '</strong> /mile';
@@ -583,10 +615,10 @@
       function renderStandardsTable(highlightAge) {
         const tbody = $('standardsTable').querySelector('tbody');
         tbody.innerHTML = '';
-        Object.keys(BQ_2026).forEach(age => {
+        Object.keys(BQ_STANDARD).forEach(age => {
           const tr = document.createElement('tr');
           if (age === highlightAge) tr.className = 'highlight';
-          tr.innerHTML = '<td>' + age + '</td><td>' + BQ_2026[age].Male + '</td><td>' + BQ_2026[age].Female + '</td>';
+          tr.innerHTML = '<td>' + age + '</td><td>' + BQ_STANDARD[age].Male + '</td><td>' + BQ_STANDARD[age].Female + '</td>';
           tbody.appendChild(tr);
         });
       }
@@ -603,7 +635,7 @@
         clearError();
         const age = $('ageGroup').value;
         const g = $('gender').value;
-        const bqTime = BQ_2026[age][g];
+        const bqTime = BQ_STANDARD[age][g];
         const bqSecs = parseTime(bqTime);
 
         const finishStr = $('finishTime').value.trim();
@@ -613,7 +645,7 @@
           return;
         }
         const finishSecs = parseTime(finishStr);
-        if (isNaN(finishSecs) || finishSecs <= 0) return showError('Enter finish time as HH:MM:SS (e.g. 3:24:30).');
+        if (isNaN(finishSecs) || finishSecs <= 0) return showError('Write the time as 3:24:30 or 3:24 (hours and minutes).');
 
         // Downhill index
         const ftPerM = 3.28084;
@@ -657,23 +689,14 @@
         block.classList.remove('qualified', 'miss');
         block.classList.add('active');
 
-        if (margin > 0) {
+        if (margin >= 0) {
           block.classList.add('qualified');
-          head.innerHTML = '✓ Qualifier, ' + fmtMargin(margin) + ' under BQ';
-          let buffer = '';
-          if (margin >= 7 * 60) buffer = 'Comfortable buffer, should clear most cutoff cycles.';
-          else if (margin >= 5 * 60) buffer = 'Realistic buffer for typical recent cutoffs (BQ−5 area).';
-          else if (margin >= 3 * 60) buffer = 'Marginal, some cycles you&rsquo;d get in, others not. Consider re-running with a faster qualifier.';
-          else buffer = 'Tight, under most recent cutoffs you would <strong>not</strong> have been accepted. Aim for BQ−5 or better.';
-          sub.innerHTML = buffer;
-        } else if (margin === 0) {
-          block.classList.add('miss');
-          head.textContent = '✗ Exactly at BQ, will not get in';
-          sub.innerHTML = 'BQ-on-the-nose has not been accepted in any recent cycle. Aim for BQ−5 minimum.';
+          head.innerHTML = margin ? '✓ Qualifier, ' + fmtMargin(margin) + ' under BQ' : '✓ Qualifier, exactly at BQ';
+          sub.innerHTML = adviceFor(margin);
         } else {
           block.classList.add('miss');
           head.innerHTML = '✗ Missed by ' + fmtMargin(margin);
-          sub.innerHTML = 'Need to drop ' + fmtMargin(Math.abs(margin) + 5 * 60) + ' to reach a realistic buffer (BQ−5).';
+          sub.innerHTML = 'You need to run ' + fmtMargin(Math.abs(margin) + 7 * 60) + ' faster to be 7 minutes under the standard.';
         }
       }
 
@@ -696,6 +719,10 @@
       });
 
       // initial
+      $('raceDayNote').textContent = 'A result of today counts for the race of ' +
+        nextRaceDay(new Date()).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) + '.';
+      $('cutoffList').innerHTML = CUTOFFS.slice(0, 7).map(([y, s]) =>
+        '<strong>' + y + ':</strong> ' + (s ? underText(s) + ' under' : 'everybody with a standard got in')).join('<br>');
       showBQ();
     })();
   </script>

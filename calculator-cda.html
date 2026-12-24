@@ -389,20 +389,20 @@
                 <div class="helper">Default = decent road tire. Use measured value if you have one.</div>
               </div>
               <div class="input__box--calc">
-                <div class="label__row"><label class="label__calc">Wind</label><span class="label__meta">+ head / − tail</span></div>
+                <div class="label__row"><label class="label__calc">Wind</label><span class="label__meta" data-unit="km/h, + head / − tail|mph, + head / − tail">km/h, + head / − tail</span></div>
                 <div class="combined__calc"><input id="wind-kmh" class="input__calc" type="number" value="0"></div>
               </div>
 
               <div class="input__box--calc">
-                <div class="label__row"><label class="label__calc">Rider weight</label><span class="label__meta">kg</span></div>
+                <div class="label__row"><label class="label__calc">Rider weight</label><span class="label__meta" data-unit="kg|lb">kg</span></div>
                 <div class="combined__calc"><input id="rider-weight-kg" class="input__calc" type="number" value="70"></div>
               </div>
               <div class="input__box--calc">
-                <div class="label__row"><label class="label__calc">Clothes &amp; gear</label><span class="label__meta">kg</span></div>
+                <div class="label__row"><label class="label__calc">Clothes &amp; gear</label><span class="label__meta" data-unit="kg|lb">kg</span></div>
                 <div class="combined__calc"><input id="clothes-gear-kg" class="input__calc" type="number" value="1"></div>
               </div>
               <div class="input__box--calc">
-                <div class="label__row"><label class="label__calc">Bike weight</label><span class="label__meta">kg</span></div>
+                <div class="label__row"><label class="label__calc">Bike weight</label><span class="label__meta" data-unit="kg|lb">kg</span></div>
                 <div class="combined__calc"><input id="bike-weight-kg" class="input__calc" type="number" value="9"></div>
               </div>
             </div>
@@ -417,11 +417,11 @@
                 <div class="combined__calc"><input id="power" class="input__calc" type="number" value="180"></div>
               </div>
               <div class="input__box--calc">
-                <div class="label__row"><label class="label__calc">Distance</label><span class="label__meta">km</span></div>
+                <div class="label__row"><label class="label__calc">Distance</label><span class="label__meta" data-unit="km|mi">km</span></div>
                 <div class="combined__calc"><input id="distance-km" class="input__calc" type="number" value="30"></div>
               </div>
               <div class="input__box--calc">
-                <div class="label__row"><label class="label__calc">Total climb</label><span class="label__meta">m</span></div>
+                <div class="label__row"><label class="label__calc" title="Not all the climbing of the ride: on a round course it is 0">Finish minus start height</label><span class="label__meta" data-unit="m|ft">m</span></div>
                 <div class="combined__calc"><input id="total-climb-m" class="input__calc" type="number" value="0"></div>
               </div>
               <div class="input__box--calc full">
@@ -703,7 +703,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2"></script>
   <script src="assets/cda-bundle.js"></script>
-  <script src="assets/cda-fit.js?v=20261224"></script>
+  <script src="assets/cda-fit.js?v=20261224b"></script>
 
 </body>
 </html>

@@ -292,6 +292,14 @@
                   <option value="0.3">Anaerobic</option>
                 </select>
               </div>
+              <div>
+                <label>Swimmer</label>
+                <select id="swimEconomy">
+                  <option value="1.0">Elite, or grew up in a swim club</option>
+                  <option value="1.35" selected>Trained age-grouper (typical)</option>
+                  <option value="1.7">New, or learned as an adult</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -396,7 +404,7 @@
         <div class="ys-step">
           <div class="ys-step-num">01</div>
           <h3>Body-mass &times; distance models</h3>
-          <p>Run, bike (no power), and swim use simple body-mass &times; distance multiplied by an effort coefficient. Ignores wind, hills, drafting, fitness. Population-average estimates.</p>
+          <p>Run, bike (no power), and swim use simple body-mass &times; distance multiplied by an effort coefficient. For the swim your stroke counts too: a new swimmer needs up to 70% more for the same speed. Ignores wind, hills, drafting, fitness. Population-average estimates.</p>
         </div>
         <div class="ys-step">
           <div class="ys-step-num">02</div>
@@ -564,9 +572,28 @@
           unitTg.forEach(x => x.classList.remove('active'));
           b.classList.add('active');
           currentUnit = b.getAttribute('data-unit');
+          convertBoxes();
           updateUnitLabels();
         });
       });
+
+      // The numbers go along with the unit. Only the words did: 75 kg and 10 km
+      // were read as pounds and miles (calculators audit CT-17).
+      const UNIT_BOXES = {
+        // factor, digits in metric, digits in imperial: enough to come back the same
+        swimWeight: [2.20462, 1, 1], bikeWeight: [2.20462, 1, 1], runWeight: [2.20462, 1, 1],
+        swimDistance: [1 / 1.609344, 2, 3], bikeDistance: [1 / 1.609344, 2, 3], runDistance: [1 / 1.609344, 2, 3],
+        swimPace: [0.9144, 1, 2],
+      };
+      function convertBoxes() {
+        const imperial = currentUnit === 'imperial';
+        for (const [id, [factor, metric, digits]] of Object.entries(UNIT_BOXES)) {
+          const box = document.getElementById(id), typed = parseFloat(box.value);
+          if (isNaN(typed)) continue;
+          box.value = +(imperial ? typed * factor : typed / factor).toFixed(imperial ? digits : metric);
+          box.dispatchEvent(new Event('input', { bubbles: true }));   // the line "= 1 min 45 s" goes
+        }
+      }
 
       function updateUnitLabels() {
         // Bike-power has no unit-dependent labels
@@ -645,7 +672,10 @@
 
           const genderMod = gender === 'female' ? -0.1 : 0;
           const paceMod = getSwimPaceModifier(pace);
-          const kcal = weight * distance * (paceMod + env + diff + genderMod);
+          // The formula is that of swimmers with a club behind them. Others need
+          // more for the same speed (calculators audit CT-15).
+          const economy = parseFloat(document.getElementById('swimEconomy').value);
+          const kcal = weight * distance * economy * (paceMod + env + diff + genderMod);
 
           if (kcal <= 0) return showError('Result is non-positive, check your inputs (very fast pace + extreme negative effort).');
 
@@ -720,6 +750,7 @@
             if (s.options[i].defaultSelected) { s.selectedIndex = i; break; }
           }
         });
+        if (currentUnit === 'imperial') convertBoxes();   // the first values are kg and km
         hideResult();
       }
 

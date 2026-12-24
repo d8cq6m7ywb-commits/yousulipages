@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>IRONMAN &amp; 70.3 Worlds qualifier · Yousuli calculators</title>
-  <meta name="description" content="2026 qualifying helper for IRONMAN World Championship and IM 70.3 Worlds. Age-graded time using Kona / 70.3 Standard ratios, illustrative percentile within your gender, plus a coach note on the new gender-split performance pools." />
+  <meta name="description" content="2026 qualifying helper for IRONMAN World Championship and IM 70.3 Worlds. Age-graded time using Kona / 70.3 Standard ratios, how you compare with real finishers of your gender, plus a coach note on the new gender-split performance pools." />
 
   <link rel="icon" type="image/png" href="assets/yousuli-mountain.png" />
   <link rel="stylesheet" href="assets/yousuli.css" />
@@ -199,7 +199,7 @@
       <span class="wf-eyebrow">Calculator &middot; Triathlon</span>
       <h1 style="font-size: clamp(2rem, 4.6vw, 3.4rem);">IM &amp; 70.3 Worlds qualifier.</h1>
       <div class="wf-subhead">2026 system &middot; age-graded time &middot; gender-split pools</div>
-      <p class="lede" style="max-width: 660px;">Quick check on whether you&rsquo;re competitive enough for Kona or 70.3 Worlds. Plug in race, age, gender, finish time, we apply the official Kona / 70.3 Standard age-grade ratio, give you an illustrative percentile within your gender, and explain how the new <strong>gender-split performance pools</strong> actually work.</p>
+      <p class="lede" style="max-width: 660px;">Quick check on whether you&rsquo;re competitive enough for Kona or 70.3 Worlds. Plug in race, age, gender, finish time, we apply the Kona / 70.3 Standard age-grade ratio, show how you compare with real finishers of your gender, and explain how the new <strong>gender-split performance pools</strong> actually work.</p>
       <div class="ys-btn-row" style="margin-top: 6px;">
         <a class="ys-btn ys-btn-coral" href="#tool">Use the calculator &darr;</a>
         <a class="ys-btn ys-btn-ghost" href="#how">How 2026 qualifying works</a>
@@ -367,7 +367,8 @@
         <div class="ys-card">
           <div class="ys-meta">Kona Standard (IM full)</div>
           <h3>Peak ~30–34 men, ~30–34 women</h3>
-          <p>Built from historical age-group winners' relative times. <strong>Ratio = your AG time / the absolute peak (=1.00).</strong> Younger and older AGs get lower ratios; multiplying your time by your ratio brings them all to a comparable scale.</p>
+          <p>Built from historical age-group winners' relative times. <strong>Ratio = the time of the fastest age group / the time of yours.</strong> So the fastest group has 1.00 and the others less; multiplying your time by your ratio brings them all to a comparable scale.</p>
+          <p>The ratios here: men from July 2025, women for Kona from 14 November 2025. IRONMAN looks at them again every year, so compare them with its own page.</p>
         </div>
         <div class="ys-card featured">
           <div class="ys-meta" style="color: var(--wf-coral);">70.3 Standard</div>
@@ -478,24 +479,40 @@
       // Kona / 70.3 Standard age-grade ratios (preserved verbatim from source)
       const KONA_STD = {
         Men:   {"18-24":0.9698,"25-29":0.9921,"30-34":1.0000,"35-39":0.9895,"40-44":0.9683,"45-49":0.9401,"50-54":0.9002,"55-59":0.8667,"60-64":0.8262,"65-69":0.7552,"70-74":0.6876,"75-79":0.6768,"80-84":0.5555,"85-89":0.5416},
-        Women: {"18-24":0.8567,"25-29":0.8961,"30-34":0.8977,"35-39":0.8866,"40-44":0.8707,"45-49":0.8501,"50-54":0.8125,"55-59":0.7778,"60-64":0.7218,"65-69":0.6828,"70-74":0.6439,"75-79":0.5521}
+        // Since 14 November 2025 women are compared with women of 30 to 34.
+        Women: {"18-24":0.9543,"25-29":0.9982,"30-34":1.0000,"35-39":0.9877,"40-44":0.9699,"45-49":0.9470,"50-54":0.9051,"55-59":0.8665,"60-64":0.8041,"65-69":0.7606,"70-74":0.7173,"75-79":0.6150}
       };
       const IM70_STD = {
         Men:   {"18-24":1.0000,"25-29":0.9929,"30-34":0.9655,"35-39":0.9500,"40-44":0.9262,"45-49":0.8978,"50-54":0.8833,"55-59":0.8565,"60-64":0.8192,"65-69":0.7640,"70-74":0.7119,"75-79":0.6419,"80-84":0.5095,"85-89":0.5402},
         Women: {"18-24":0.9921,"25-29":1.0000,"30-34":0.9828,"35-39":0.9658,"40-44":0.9426,"45-49":0.9192,"50-54":0.9016,"55-59":0.8746,"60-64":0.8391,"65-69":0.7775,"70-74":0.7348,"75-79":0.6234}
       };
 
-      // Illustrative finish-time distributions (preserved from source)
-      const DISTRO = {
+      // Age-graded times of real finishers (stored race results, 24 December 2026):
+      // [percentage that was slower, time]. FROM says how many finishes, and of when.
+      const FROM = {
+        IM:   { Men: "220,157 finishes of 2022 to 2026", Women: "48,354 finishes of 2022 to 2026" },
+        IM70: { Men: "349,650 finishes of 2024 to 2026", Women: "104,811 finishes of 2024 to 2026" }
+      };
+      const GRADED = {
         IM: {
-          Men:   [[1,"17:00"],[5,"15:30"],[10,"14:30"],[20,"13:50"],[30,"13:15"],[50,"12:30"],[70,"12:00"],[80,"11:15"],[90,"10:15"],[95,"9:30"],[99,"8:15"]],
-          Women: [[1,"17:00"],[5,"16:15"],[10,"15:30"],[20,"14:45"],[30,"14:00"],[50,"13:15"],[70,"12:45"],[80,"12:00"],[90,"11:00"],[95,"10:15"],[99,"9:00"]]
+          Men:   [[1,"16:00"],[5,"14:55"],[10,"14:15"],[20,"13:20"],[30,"12:40"],[40,"12:07"],[50,"11:37"],[60,"11:09"],[70,"10:41"],[80,"10:11"],[90,"9:36"],[95,"9:13"],[97,"8:59"],[98,"8:50"],[99,"8:37"]],
+          Women: [[1,"16:17"],[5,"15:26"],[10,"14:52"],[20,"14:04"],[30,"13:27"],[40,"12:55"],[50,"12:28"],[60,"12:01"],[70,"11:35"],[80,"11:06"],[90,"10:31"],[95,"10:08"],[97,"9:54"],[98,"9:44"],[99,"9:30"]]
         },
         IM70: {
-          Men:   [[1,"8:30"],[5,"7:45"],[10,"7:15"],[20,"6:40"],[30,"6:10"],[50,"5:45"],[70,"5:20"],[80,"5:00"],[90,"4:40"],[95,"4:20"],[99,"4:00"]],
-          Women: [[1,"8:30"],[5,"8:15"],[10,"7:40"],[20,"7:00"],[30,"6:35"],[50,"6:10"],[70,"5:50"],[80,"5:35"],[90,"5:10"],[95,"4:45"],[99,"4:20"]]
+          Men:   [[1,"7:49"],[5,"7:06"],[10,"6:42"],[20,"6:13"],[30,"5:53"],[40,"5:37"],[50,"5:23"],[60,"5:10"],[70,"4:57"],[80,"4:42"],[90,"4:25"],[95,"4:13"],[97,"4:06"],[98,"4:02"],[99,"3:55"]],
+          Women: [[1,"8:08"],[5,"7:33"],[10,"7:12"],[20,"6:45"],[30,"6:26"],[40,"6:11"],[50,"5:57"],[60,"5:44"],[70,"5:31"],[80,"5:16"],[90,"4:58"],[95,"4:45"],[97,"4:37"],[98,"4:32"],[99,"4:24"]]
         }
       };
+      // The share of finishers that an age-graded time (minutes) beats.
+      function percentileOf(graded, table){
+        const t = table.map(([p,x]) => [p,parseHHMM(x)]);
+        if(graded >= t[0][1]) return 1;
+        for(let i=0; i<t.length-1; i++){
+          const [p1,m1] = t[i], [p2,m2] = t[i+1];
+          if(graded > m2) return Math.round(p1 + (m1 - graded) / (m1 - m2) * (p2 - p1));
+        }
+        return 99;
+      }
 
       function parseHHMM(s) {
         if (!s || !s.includes(':')) return NaN;
@@ -506,8 +523,9 @@
         return NaN;
       }
       function fmtHHMM(mins) {
+        mins = Math.round(mins);                  // the whole time first: never "12:60"
         const h = Math.floor(mins / 60);
-        const m = Math.round(mins % 60);
+        const m = mins % 60;
         return h + ':' + String(m).padStart(2, '0');
       }
 
@@ -532,7 +550,7 @@
 
         const ratios = race === 'IM' ? KONA_STD : IM70_STD;
         const ratio = (ratios[gender] || {})[ag];
-        if (!ratio) return showError('No published ratio for that age group + gender. The Standard table doesn\'t include some older Women AGs, try a younger AG or Men.');
+        if (!ratio) return showError('IRONMAN gives no factor for women of 80 and older. The winner of the age group gets the place.');
 
         const graded = mins * ratio;
 
@@ -552,24 +570,10 @@
         $('outGraded').textContent = fmtHHMM(graded);
         $('outRatio').textContent = ratio.toFixed(4);
 
-        // Percentile interpolation
-        const table = DISTRO[race][gender].map(([p, t]) => [p, parseHHMM(t)]);
-        let pct = 1;
-        if (mins <= table[table.length - 1][1]) pct = 99;
-        else if (mins >= table[0][1]) pct = 1;
-        else {
-          for (let i = 0; i < table.length - 1; i++) {
-            const [p1, m1] = table[i];
-            const [p2, m2] = table[i + 1];
-            if (mins <= m1 && mins >= m2) {
-              const r = (m1 - mins) / (m1 - m2);
-              pct = Math.round(p1 + r * (p2 - p1));
-              break;
-            }
-          }
-        }
+        // After age-grading, among real finishers of the same gender.
+        const pct = percentileOf(graded, GRADED[race][gender]);
 
-        let pctileMsg = `Faster than approximately <strong>${pct}%</strong> of ${gender.toLowerCase()} finishers in ${race === 'IM' ? 'a full IRONMAN' : 'a 70.3'} (illustrative, based on rough population distributions, not official rankings).`;
+        let pctileMsg = `After age-grading you are faster than about <strong>${pct}%</strong> of the ${gender.toLowerCase()} who finished ${race === 'IM' ? 'an IRONMAN' : 'a 70.3'}. From ${FROM[race][gender]}. The field of your own race can be faster or slower.`;
         if (Number.isFinite(slotsVal) && slotsVal > 0) {
           pctileMsg += ` <br><br>With ~${slotsVal} slots at your race: AG winners auto-qualify first; the rest split into men&rsquo;s and women&rsquo;s pools by starter representation, then awarded by fastest age-graded times within each gender.`;
         } else {

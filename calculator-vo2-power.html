@@ -276,7 +276,7 @@
     <div class="ys-container">
       <div class="ys-tool" style="max-width: 1000px;">
         <h3>Plug in your numbers</h3>
-        <p class="ys-tool-pre">VO<sub>2</sub>max comes from a lab test (gold) or a 5–6 min all-out effort with HR (proxy). Pick a duration; we&rsquo;ll preset a fraction-of-VO<sub>2</sub>max and efficiency that match. Override any field to explore.</p>
+        <p class="ys-tool-pre">VO<sub>2</sub>max comes from a lab test (gold) or a 5–6 min all-out effort with HR (proxy). Pick a duration; we&rsquo;ll preset the fraction of VO<sub>2</sub>max that goes with it. Override any field to explore.</p>
 
         <div class="vp-calc-host">
 
@@ -313,7 +313,9 @@
                 <option value="40">40 min</option>
                 <option value="60">60 min</option>
                 <option value="90">90 min</option>
-                <option value="180">180 min (Ironman)</option>
+                <option value="180">180 min</option>
+                <option value="165">Half distance, about 2:45 h</option>
+                <option value="330">Full distance, about 5:30 h</option>
                 <option value="custom">Custom (seconds)</option>
               </select>
             </div>
@@ -362,7 +364,7 @@
           <details class="accordion" id="calibAcc">
             <summary>Calibration, back-solve efficiency from your known 20-min power</summary>
             <div class="acc-body">
-              <p style="font-size: 0.92rem; color: var(--ys-muted); margin-bottom: 12px;">If you know your FTP or 20-min mean max power from a real test, we&rsquo;ll work backward to find the gross efficiency that matches. That value gets pushed into the main calculator.</p>
+              <p style="font-size: 0.92rem; color: var(--ys-muted); margin-bottom: 12px;">If you know your 20-min mean max power from a real test, we&rsquo;ll work backward to find the gross efficiency that matches. That value gets pushed into the main calculator.</p>
               <div style="display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end;">
                 <div>
                   <label>Known 20-min power</label>
@@ -443,7 +445,7 @@
         <div class="ys-step">
           <div class="ys-step-num">03</div>
           <h3>Fraction of VO<sub>2</sub>max</h3>
-          <p>You can&rsquo;t hold 100% of VO<sub>2</sub>max for long. The fraction drops with duration: ~95% at 5 min, ~85% at 20 min (FTP), ~80% at 60 min, ~72% at 3 hr. Auto-set by the duration dropdown.</p>
+          <p>You can&rsquo;t hold 100% of VO<sub>2</sub>max for long. The fraction drops with duration: ~95% at 5 min, ~85% at 20 min (FTP), ~80% at 60 min, ~72% at 3 hr. In a triathlon you run afterwards, so a half distance is set at 66% and a full distance at 54%. Auto-set by the duration dropdown.</p>
         </div>
         <div class="ys-step">
           <div class="ys-step-num">04</div>
@@ -594,16 +596,14 @@
         { level: 'Untrained',    s5:  7.30, m1:  3.30, m5: 2.10, ftp: 1.90 }
       ];
 
-      // Duration presets: [fraction%, efficiency%]
+      // The share of VO2max for a duration. The efficiency belongs to the rider,
+      // not to the duration: it went back to 20 % after a calibration (CT-34).
       const DUR_DEFAULTS = {
-        '5':   [95, 20],
-        '6':   [93, 20],
-        '8':   [90, 20],
-        '20':  [85, 20],
-        '40':  [82, 20],
-        '60':  [80, 20],
-        '90':  [77, 20],
-        '180': [72, 20]
+        '5': 95, '6': 93, '8': 90, '20': 85, '40': 82, '60': 80, '90': 77, '180': 72,
+        // A race with a run after it, not all somebody can hold for that long:
+        // 83 % and 68 % of the power for one hour. "180 min (Ironman)" was 90 %
+        // of it (calculators audit CT-35).
+        '165': 66, '330': 54
       };
 
       function safeNum(v) { const x = parseFloat(v); return Number.isFinite(x) ? x : NaN; }
@@ -630,8 +630,7 @@
         const sel = $('duration').value;
         $('customDurField').style.display = (sel === 'custom') ? '' : 'none';
         if (DUR_DEFAULTS[sel]) {
-          $('fraction').value = DUR_DEFAULTS[sel][0];
-          $('efficiency').value = DUR_DEFAULTS[sel][1];
+          $('fraction').value = DUR_DEFAULTS[sel];
         }
       }
 
@@ -683,23 +682,26 @@
           bandBlock.style.display = 'none';
         }
 
-        renderCoggan(gender, wkg);
+        renderCoggan(gender, wkg, Tsec);
       }
 
-      function renderCoggan(gender, athleteWkg) {
+      /* The last column is the power for about one hour, so only that is
+         compared: a 20 min test counts for 95 % of it. */
+      function hourPower(wkg, Tsec) {
+        if (Tsec >= 2400 && Tsec <= 4500) return wkg;
+        return Tsec >= 1080 && Tsec <= 1320 ? wkg * 0.95 : null;
+      }
+
+      function renderCoggan(gender, athleteWkg, Tsec) {
         const data = gender === 'male' ? COGGAN_MALE : COGGAN_FEMALE;
+        const ftpWkg = hourPower(athleteWkg, Tsec);
+        const match = ftpWkg == null ? null : data.find(row => ftpWkg >= row.ftp) || data[data.length - 1];
         const tbody = $('cogganBody');
         tbody.innerHTML = '';
-        let matchLevel = '';
-        // First level the athlete meets/exceeds at FTP
         for (let i = 0; i < data.length; i++) {
           const row = data[i];
           const tr = document.createElement('tr');
-          // Highlight the row where athlete's FTP wkg first ≥ row.ftp (going from world-class to untrained)
-          if (!matchLevel && athleteWkg >= row.ftp) {
-            matchLevel = row.level;
-            tr.classList.add('athlete-row');
-          }
+          if (row === match) tr.classList.add('athlete-row');
           tr.innerHTML =
             '<td>' + row.level + '</td>' +
             '<td>' + row.s5.toFixed(2) + '</td>' +
@@ -708,15 +710,17 @@
             '<td>' + row.ftp.toFixed(2) + '</td>';
           tbody.appendChild(tr);
         }
-        $('cogganMatch').innerHTML = matchLevel
-          ? 'Your FTP W/kg corresponds to: <strong>' + matchLevel + '</strong>'
-          : 'Below the Coggan untrained threshold, focus on aerobic base.';
+        $('cogganMatch').innerHTML = match
+          ? 'An FTP of ' + ftpWkg.toFixed(2) + ' W/kg is: <strong>' + match.level + '</strong>'
+            + (ftpWkg !== athleteWkg ? ' (95% of the 20 min power)' : '')
+          : 'Choose 60 min to compare with the FTP column: it holds the power for about one hour.';
       }
 
       function calibrate() {
         const mass   = safeNum($('mass').value);
         const vo2val = safeNum($('vo2').value);
-        const frac   = safeNum($('fraction').value) / 100;
+        // The known power is of 20 min, whatever duration the page stands at.
+        const frac   = ($('duration').value === '20' ? safeNum($('fraction').value) : DUR_DEFAULTS['20']) / 100;
         const rer    = safeNum($('rer').value);
         const knownP = safeNum($('calPower').value);
 

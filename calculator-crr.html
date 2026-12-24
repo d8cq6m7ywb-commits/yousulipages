@@ -652,7 +652,10 @@
         const pWheel = pmLoc === 'crank' ? power * drv : power;
 
         // Component powers
-        const pAero  = 0.5 * rho * cda * Math.pow(vAir, 3);
+        // The force goes with the speed of the air twice, the work with the speed of
+        // the bike once. With the air three times, 5 km/h from behind gave 0.0058
+        // where 0.0042 was right (calculators audit CT-41).
+        const pAero  = 0.5 * rho * cda * vAir * vAir * v;
         const pClimb = mass * G * v * grade;
         const pRoll  = pWheel - pAero - pClimb;
 

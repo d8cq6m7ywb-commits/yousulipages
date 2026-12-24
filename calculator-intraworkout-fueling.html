@@ -239,6 +239,21 @@
           <label for="workoutDuration">Workout duration (minutes)</label>
           <input type="number" id="workoutDuration" data-clock="min 9" value="60" min="1" oninput="calculateIntake()" />
 
+          <label for="sport">Sport</label>
+          <select id="sport" onchange="calculateIntake()">
+            <option value="bike" selected>Bike</option>
+            <option value="run">Run</option>
+          </select>
+
+          <div id="runShare" hidden>
+            <label for="runCHOFactor">On the run, compared with the bike</label>
+            <select id="runCHOFactor" onchange="calculateIntake()">
+              <option value="0.65">65%, sensitive gut</option>
+              <option value="0.75" selected>75%, typical</option>
+              <option value="0.85">85%, well-trained gut</option>
+            </select>
+          </div>
+
           <label for="carbMode">Carbohydrate intake mode</label>
           <select id="carbMode" onchange="calculateIntake()">
             <option value="0">Minimum, conservative, easy stomach</option>
@@ -302,7 +317,7 @@
       <div class="ys-section-head">
         <h2>How the targets are built</h2>
         <div class="ys-rule"></div>
-        <p>Three modes, three philosophies, pick the one that matches your training history and goal.</p>
+        <p>Three modes, three philosophies, pick the one that matches your training history and goal. The numbers are for the bike. On the run the stomach takes less, so the run gets 75% of them unless you choose another share.</p>
       </div>
 
       <div class="ys-grid">
@@ -319,7 +334,7 @@
         <div class="ys-step">
           <div class="ys-step-num">03</div>
           <h3>Maximum, race rate</h3>
-          <p>120&ndash;150 g/h on the longest events. Only if you&rsquo;ve <em>trained your gut</em>, weeks of progressive fueling sessions, mixed glucose+fructose source, practiced at race intensity. Don&rsquo;t debut on race day.</p>
+          <p>Up to 120 g/h on the bike. Only if you&rsquo;ve <em>trained your gut</em>, weeks of progressive fueling sessions, mixed glucose+fructose source, practiced at race intensity. Don&rsquo;t debut on race day.</p>
         </div>
       </div>
 
@@ -450,8 +465,11 @@
       const carbMatrix = [
         [ 0,  0, 20, 40,  50,  60,  75,  75],
         [10, 20, 30, 60,  80,  90, 100,  90],
-        [30, 50, 70, 90, 120, 150, 150,  90]
+        [30, 50, 70, 90, 120, 120, 120,  90]
       ];
+      // The table is for the bike. On the run the stomach takes less.
+      const run = document.getElementById('sport').value === 'run';
+      document.getElementById('runShare').hidden = !run;
 
       let carbsPerHour = 0;
       for (let i = 0; i < thresholds.length; i++) {
@@ -460,6 +478,7 @@
           break;
         }
       }
+      if (run) carbsPerHour = Math.round(carbsPerHour * parseFloat(document.getElementById('runCHOFactor').value));
 
       const totalCarbs = round1(carbsPerHour * (safeDuration / 60));
 

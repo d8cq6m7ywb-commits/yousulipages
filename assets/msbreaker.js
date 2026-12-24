@@ -245,14 +245,23 @@
     );
 
     renderSessionTable(sessions);
-    buildLegsAndBoundaries();
-    renderLegTable();
-    renderTimelineBar();
-    buildMainChart();
+    state.bySignals = false;
+    showLegs();
     setupLazyMap();
     setupChartInteractions();
     setupTimelineDrag();
     setExportStatus("");
+  }
+
+  /** Find the legs and draw everything that shows them. */
+  function showLegs() {
+    if (state.chart) { state.chart.destroy(); state.chart = null; }
+    state.activeLegIndex = null;
+    buildLegsAndBoundaries();
+    renderLegTable();
+    renderTimelineBar();
+    buildMainChart();
+    if (state.mapBuilt) buildRouteMap();
   }
 
   // ============ #13: CLEANUP ============
@@ -562,8 +571,17 @@
       }
     }
 
+    // A file that names one sport is one leg. Its slow parts were cut into
+    // runs and rides in turn (audit CT-47). The reader can still ask for it.
+    const named = [...new Set(sessions.concat(laps).map(x => sportName(x.sport)).filter(Boolean))];
+    state.oneSport = legs.length < 2 && named.length === 1 ? named[0] : null;
+    if (state.oneSport && !state.bySignals) {
+      legs = [wholeFile(state.oneSport, sessions, records)].filter(Boolean);
+      method = "one sport";
+    }
+
     // Layer 4: Signal-based heuristics
-    if (legs.length < 2) {
+    if (legs.length < 2 && method !== "one sport") {
       const heuristicLegs = detectLegsFromSignals(records);
       if (heuristicLegs.length >= 1) {
         legs = heuristicLegs;
@@ -597,31 +615,65 @@
     state.legs = legs;
     if (!legs.length) return;
 
-    state.t0 = legs[0].start;
-    state.tEnd = legs[legs.length - 1].end;
-
-    // Build boundaries
-    const boundaries = [];
-    for (let i = 0; i < legs.length - 1; i++) {
-      const a = legs[i];
-      const b = legs[i + 1];
-      const midMs = (a.end.getTime() + b.start.getTime()) / 2;
-      boundaries.push({ index: i, time: new Date(midMs), leftLeg: i, rightLeg: i + 1 });
-    }
-    state.boundaries = boundaries;
-
-    updateLegsFromBoundaries();
-
-    // #5: Infer transitions
+    // #5: Transitions first, then the boundaries. The other way round the
+    // boundaries had already closed the gap between two legs, and the minutes
+    // of changing were shared between the swim and the bike (audit CT-47).
     inferTransitions();
-
+    buildBoundaries();
     computeConfidence();
+    renderOneSportNote();
 
     // Update diagnostics detection method
     if (diagnosticsPanel) {
       const el = document.getElementById("diagDetectionValue");
       if (el) el.textContent = method + ` (${legs.length} legs)`;
     }
+  }
+
+  /** The sport a session or a lap names, or "" when it names none. */
+  function sportName(sport) {
+    const s = String(sport ?? "").toLowerCase();
+    return ["", "generic", "multisport", "transition", "all", "unknown"].includes(s) ? "" : s;
+  }
+
+  /** One leg with everything in the file. */
+  function wholeFile(sport, sessions, records) {
+    const times = records.map(r => getTimeMs(r.timestamp)).filter(isFinite);
+    if (!times.length) return null;
+    const start = new Date(times[0]), end = new Date(times[times.length - 1]);
+    return {
+      index: 1, sport, subsport: String((sessions[0] || {}).sub_sport || ""),
+      isTransition: false, start, end,
+      durationSec: (end.getTime() - start.getTime()) / 1000,
+      hasExplicitSport: true, hasExplicitDuration: sessions.length > 0,
+      detectionSource: sessions.length ? "session" : "lap", userSport: null,
+    };
+  }
+
+  /** Under the legs: why there is one leg, with a way to cut it all the same. */
+  function renderOneSportNote() {
+    let note = document.getElementById("oneSportNote");
+    if (!note) {
+      const table = legTableBody.closest(".table-wrapper") || legTableBody.closest("table");
+      note = document.createElement("p");
+      note.id = "oneSportNote";
+      note.className = "block-help";
+      table.insertAdjacentElement("afterend", note);
+    }
+    note.textContent = "";
+    if (!state.oneSport) return;
+    note.append(state.bySignals
+      ? "These legs are a guess from speed, power and cadence. "
+      : `The file names one sport (${state.oneSport}), so it is kept as one leg. If you changed sport without pressing the lap button, the change can be guessed from speed, power and cadence. `);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn-ghost";
+    button.textContent = state.bySignals ? "Back to one leg" : "Look for a change of sport";
+    button.addEventListener("click", () => {
+      state.bySignals = !state.bySignals;
+      showLegs();
+    });
+    note.append(button);
   }
 
   // Layer 1: Session-based detection (original behavior)
@@ -723,7 +775,7 @@
       const lap = sorted[i];
       const lapEnd = new Date(lap.start.getTime() + lap.duration * 1000);
 
-      if (lap.sport === current.sport && lap.sport !== "") {
+      if (lap.sport === current.sport || !lap.sport) {
         // Same sport: extend current leg
         current.end = lapEnd;
         current.duration += lap.duration;
@@ -736,7 +788,7 @@
 
     // Only useful if we got multiple distinct sport groups
     const distinctSports = new Set(merged.map(m => m.sport).filter(Boolean));
-    if (distinctSports.size < 2 && merged.length < 2) return [];
+    if (distinctSports.size < 2) return [];
 
     return merged.map((m, idx) => ({
       index: idx + 1,
@@ -866,92 +918,54 @@
 
   // ============ #5: TRANSITION INFERENCE ============
 
+  /** The time between two legs is a transition when the sport changes, or when
+   *  the athlete hardly moved in it. */
   function inferTransitions() {
     const legs = state.legs;
-    const records = state.records;
-    if (legs.length < 2 || !records.length) return;
+    const withTransitions = [];
+    legs.forEach((leg, i) => {
+      withTransitions.push(leg);
+      const next = legs[i + 1];
+      if (!next || leg.isTransition || next.isTransition) return;
+      const from = leg.end.getTime(), to = next.start.getTime();
+      if (to - from <= 20000) return;
+      const between = state.records.filter(r => {
+        const t = getTimeMs(r.timestamp);
+        return t >= from && t <= to;
+      });
+      const speedOf = r => typeof r.enhanced_speed === "number" ? r.enhanced_speed :
+                           typeof r.speed === "number" ? r.speed : 0;
+      const slow = between.length > 0 &&
+        between.reduce((sum, r) => sum + speedOf(r), 0) / between.length < 2.0;
+      if (getEffectiveSport(leg) === getEffectiveSport(next) && !slow) return;
+      withTransitions.push({
+        index: 0, // Renumbered below
+        sport: "transition",
+        subsport: "inferred",
+        isTransition: true,
+        // The last second of the leg before and the first of the leg after
+        // stay with them.
+        start: new Date(from + 1000),
+        end: new Date(to - 1000),
+        durationSec: (to - from) / 1000,
+        hasExplicitSport: false,
+        hasExplicitDuration: false,
+        detectionSource: "transition-inferred",
+        userSport: null,
+      });
+    });
+    withTransitions.forEach((leg, i) => { leg.index = i + 1; });
+    state.legs = withTransitions;
+  }
 
-    const newLegs = [];
-    for (let i = 0; i < legs.length; i++) {
-      newLegs.push(legs[i]);
-
-      if (i < legs.length - 1) {
-        const currentEnd = legs[i].end;
-        const nextStart = legs[i + 1].start;
-        const gapMs = nextStart.getTime() - currentEnd.getTime();
-
-        // Only look for transitions if there's a meaningful gap
-        if (gapMs > 10000) { // > 10 seconds
-          // Check if there are records in this gap with low speed
-          const gapRecs = records.filter(r => {
-            const t = getTimeMs(r.timestamp);
-            return isFinite(t) && t >= currentEnd.getTime() && t <= nextStart.getTime();
-          });
-
-          if (gapRecs.length > 0) {
-            const avgSpeed = gapRecs.reduce((sum, r) => {
-              const s = typeof r.enhanced_speed === "number" ? r.enhanced_speed :
-                        typeof r.speed === "number" ? r.speed : 0;
-              return sum + s;
-            }, 0) / gapRecs.length;
-
-            if (avgSpeed < 2.0 && gapMs > 20000) {
-              // Insert transition leg
-              const transLeg = {
-                index: 0, // Will be renumbered
-                sport: "transition",
-                subsport: "inferred",
-                isTransition: true,
-                start: currentEnd,
-                end: nextStart,
-                durationSec: gapMs / 1000,
-                hasExplicitSport: false,
-                hasExplicitDuration: false,
-                detectionSource: "transition-inferred",
-                userSport: null,
-              };
-              newLegs.push(transLeg);
-            }
-          }
-        }
-
-        // Also check: if current leg doesn't end with transition and
-        // there's a speed drop zone at the end
-        if (!legs[i].isTransition && !legs[i + 1].isTransition && gapMs <= 10000) {
-          // Check for speed drop zone at boundary
-          const boundaryTime = (currentEnd.getTime() + nextStart.getTime()) / 2;
-          const nearRecs = records.filter(r => {
-            const t = getTimeMs(r.timestamp);
-            return isFinite(t) && Math.abs(t - boundaryTime) < 120000; // within 2 min
-          });
-
-          const slowRecs = nearRecs.filter(r => {
-            const s = typeof r.enhanced_speed === "number" ? r.enhanced_speed :
-                      typeof r.speed === "number" ? r.speed : 999;
-            return s < 1.5;
-          });
-
-          if (slowRecs.length > 20 && nearRecs.length > 0 && slowRecs.length / nearRecs.length > 0.3) {
-            // There's a significant slow zone — mark existing legs for user awareness
-            // (Don't insert a new leg, but the boundary drag will help)
-          }
-        }
-      }
-    }
-
-    // Renumber
-    newLegs.forEach((leg, i) => leg.index = i + 1);
-    state.legs = newLegs;
-
-    // Rebuild boundaries
-    const boundaries = [];
-    for (let i = 0; i < newLegs.length - 1; i++) {
-      const a = newLegs[i];
-      const b = newLegs[i + 1];
-      const midMs = (a.end.getTime() + b.start.getTime()) / 2;
-      boundaries.push({ index: i, time: new Date(midMs), leftLeg: i, rightLeg: i + 1 });
-    }
-    state.boundaries = boundaries;
+  function buildBoundaries() {
+    const legs = state.legs;
+    state.boundaries = legs.slice(1).map((next, i) => ({
+      index: i,
+      time: new Date((legs[i].end.getTime() + next.start.getTime()) / 2),
+      leftLeg: i,
+      rightLeg: i + 1,
+    }));
     updateLegsFromBoundaries();
   }
 
@@ -1204,7 +1218,7 @@
       const label = document.createElement("span");
       label.className = "timeline-label";
       const sportName = getEffectiveSport(leg);
-      label.textContent = leg.isTransition ? "T" + leg.index :
+      label.textContent = leg.isTransition ? "T" + legs.slice(0, i + 1).filter(l => l.isTransition).length :
         (pct > 8 ? sportName.substring(0, 6) : (pct > 4 ? sportName.charAt(0).toUpperCase() : ""));
       block.appendChild(label);
 
@@ -1624,9 +1638,12 @@
       console.warn(`[MSB] getRecordsForLeg: invalid start/end for leg ${leg.index}`, leg.start, leg.end);
       return [];
     }
+    // The second in which one leg ends and the next begins belongs to the next:
+    // it was in both, and a transition got the watts of the bike.
+    const last = leg === state.legs[state.legs.length - 1];
     const result = allRecords.filter(r => {
       const t = getTimeMs(r.timestamp);
-      return isFinite(t) && t >= startMs && t <= endMs;
+      return isFinite(t) && t >= startMs && (last ? t <= endMs : t < endMs);
     });
     if (result.length === 0) {
       // Debug: show time range mismatch
@@ -1635,6 +1652,20 @@
       console.warn(`[MSB] getRecordsForLeg: 0 records for leg ${leg.index}. Leg range: ${startMs}–${endMs}. First record times: ${recTimes}. Last record times: ${lastRecTimes}`);
     }
     return result;
+  }
+
+  /** The metres since the start of the leg, one for each record. A watch starts
+   *  at 0 again for each sport: such a step back counts as nothing. */
+  function metresOf(recs) {
+    let total = 0, before = null;
+    return recs.map(r => {
+      const d = typeof r.distance === "number" ? r.distance :
+                typeof r.enhanced_distance === "number" ? r.enhanced_distance : null;
+      if (d === null) return null;
+      if (before !== null && d > before) total += d - before;
+      before = d;
+      return total;
+    });
   }
 
   function getLegRecords(leg) {
@@ -1689,10 +1720,10 @@
     const effectiveSport = getEffectiveSport(leg);
     const sportAttr = mapSportToTcx(effectiveSport);
 
-    let distOffset = null;
+    const metres = metresOf(recs);
     let trackXml = "";
 
-    recs.forEach(r => {
+    recs.forEach((r, i) => {
       // #12: Skip records with invalid timestamps
       const ts = r.timestamp instanceof Date ? r.timestamp.toISOString() :
         (() => { try { return new Date(r.timestamp).toISOString(); } catch { return null; } })();
@@ -1703,13 +1734,7 @@
       const altitude = typeof r.enhanced_altitude === "number" ? r.enhanced_altitude :
                        typeof r.altitude === "number" ? r.altitude : null;
 
-      let dist = typeof r.distance === "number" ? r.distance :
-                 typeof r.enhanced_distance === "number" ? r.enhanced_distance : null;
-      if (dist != null) {
-        if (distOffset === null) distOffset = dist;
-        dist = dist - distOffset;
-        if (dist < 0) dist = 0;
-      }
+      const dist = metres[i];
 
       const hr = typeof r.heart_rate === "number" ? r.heart_rate :
                  typeof r.heartRate === "number" ? r.heartRate : null;
@@ -1750,13 +1775,7 @@
     // Total distance
     let totalDist = 0;
     if (recs.length > 0) {
-      const lastRec = recs[recs.length - 1];
-      const lastDist = typeof lastRec.distance === "number" ? lastRec.distance :
-                       typeof lastRec.enhanced_distance === "number" ? lastRec.enhanced_distance : null;
-      if (lastDist != null && distOffset != null) {
-        totalDist = lastDist - distOffset;
-        if (totalDist < 0) totalDist = 0;
-      }
+      totalDist = metres.reduce((most, m) => m ?? most, null) ?? totalDist;
     }
 
     const totalTime = leg.durationSec || 0;
@@ -1983,6 +2002,55 @@
     return crc;
   }
 
+  // Numbers of the FIT profile
+  const FIT_SPORT = { running: 1, cycling: 2, transition: 3, swimming: 5, walking: 11, rowing: 15, hiking: 17 };
+  const FIT_SUB_SPORT = {
+    treadmill: 1, street: 2, trail: 3, track: 4, spin: 5, indoor_cycling: 6, road: 7, mountain: 8,
+    downhill: 9, cyclocross: 11, track_cycling: 13, lap_swimming: 17, open_water: 18,
+    indoor_running: 45, gravel_cycling: 46, virtual_activity: 58,
+  };
+
+  /** Where the watch was stopped within the leg, as [from, to] in ms. */
+  function pausesOf(startMs, endMs) {
+    const pauses = [];
+    let from = null;
+    (state.events || [])
+      .filter(e => e.event === "timer")
+      .map(e => ({ t: getTimeMs(e.timestamp), stop: /^stop/.test(String(e.event_type)) }))
+      .filter(e => e.t > startMs && e.t < endMs)
+      .sort((a, b) => a.t - b.t)
+      .forEach(e => {
+        if (e.stop && from === null) from = e.t;
+        if (!e.stop && from !== null) { pauses.push([from, e.t]); from = null; }
+      });
+    return pauses;
+  }
+
+  /** What a leg adds up to, for its lap and its session. */
+  function legTotals(leg, recs) {
+    const num = (r, ...keys) => {
+      const key = keys.find(k => typeof r[k] === "number");
+      return key ? r[key] : null;
+    };
+    const mean = list => list.length ? list.reduce((a, b) => a + b, 0) / list.length : null;
+    const highest = list => list.length ? list.reduce((a, b) => Math.max(a, b)) : null;
+    const all = (...keys) => recs.map(r => num(r, ...keys)).filter(v => v !== null);
+    const times = recs.map(r => getTimeMs(r.timestamp)).filter(isFinite);
+    const start = times[0], end = times[times.length - 1];
+    const pauses = pausesOf(start, end);
+    const elapsed = (end - start) / 1000;
+    const timer = elapsed - pauses.reduce((sum, [a, b]) => sum + (b - a) / 1000, 0);
+    const metres = metresOf(recs);
+    const distance = metres.reduce((most, m) => m ?? most, null);
+    const hr = all("heart_rate", "heartRate"), power = all("power"), cadence = all("cadence");
+    return {
+      start, end, pauses, elapsed, timer, distance, metres,
+      avgSpeed: distance && timer > 0 ? distance / timer : null, maxSpeed: highest(all("enhanced_speed", "speed")),
+      avgHr: mean(hr), maxHr: highest(hr), avgPower: mean(power), maxPower: highest(power),
+      avgCadence: mean(cadence), maxCadence: highest(cadence),
+    };
+  }
+
   function buildFitBinary(leg, recs) {
     // FIT file structure:
     // [Header 14 bytes] [Data messages...] [CRC 2 bytes]
@@ -2004,22 +2072,31 @@
       for (let i = 0; i < 4; i++) dataBytes.push(arr[i]);
     }
 
-    // ---- Definition message for file_id (mesg 0, local 0) ----
-    writeU8(0x40); // Definition header: local msg 0
-    writeU8(0);    // Reserved
-    writeU8(0);    // Architecture: little-endian
-    writeU16LE(0); // Global message number: file_id
-    writeU8(2);    // Number of fields
+    // [size, base type, "no value"] of the types used below
+    const TYPE = { enum: [1, 0, 0xFF], u8: [1, 2, 0xFF], u16: [2, 132, 0xFFFF], u32: [4, 134, 0xFFFFFFFF] };
 
-    // Field 0: type (enum, 1 byte, field def num 0)
-    writeU8(0); writeU8(1); writeU8(0); // field_def_num=0, size=1, base_type=0 (enum)
-    // Field 1: manufacturer (uint16, 2 bytes, field def num 1)
-    writeU8(1); writeU8(2); writeU8(132); // field_def_num=1, size=2, base_type=132 (uint16)
+    /** A definition and one message: fields as [number, type, value or null]. */
+    function message(global, local, fields) {
+      writeU8(0x40 | local); writeU8(0); writeU8(0); writeU16LE(global); writeU8(fields.length);
+      fields.forEach(([number, type]) => { writeU8(number); writeU8(TYPE[type][0]); writeU8(TYPE[type][1]); });
+      writeU8(local);
+      fields.forEach(([, type, value]) => {
+        const [size, , none] = TYPE[type];
+        const v = value == null || !isFinite(value) ? none : Math.min(Math.round(value), none);
+        if (size === 1) writeU8(v); else if (size === 2) writeU16LE(v); else writeU32LE(v);
+      });
+    }
 
-    // ---- Data message for file_id (local 0) ----
-    writeU8(0x00); // Data header: local msg 0
-    writeU8(4);    // type = activity
-    writeU16LE(255); // manufacturer = development
+    const total = legTotals(leg, recs), metres = total.metres;
+    const legSport = String(getEffectiveSport(leg)).toLowerCase();
+    const sport = FIT_SPORT[legSport] ?? 0;
+    const subSport = leg.userSport ? 0 : FIT_SUB_SPORT[String(leg.subsport).toLowerCase()] ?? 0;
+    const at = ms => fitTimestamp(new Date(ms));
+    const timerEvent = (ms, type) => message(21, 2, [[253, "u32", at(ms)], [0, "enum", 0], [1, "enum", type]]);
+
+    // file_id: an activity, and when it was made
+    message(0, 0, [[0, "enum", 4], [1, "u16", 255], [4, "u32", at(total.start)]]);
+    timerEvent(total.start, 0);
 
     // ---- Definition message for record (mesg 20, local 1) ----
     // Fields: timestamp(253), position_lat(0), position_long(1), altitude(2),
@@ -2052,11 +2129,12 @@
     writeU8(13); writeU8(1); writeU8(1);
 
     // ---- Data messages for each record ----
-    let distOffset = null;
+    const stops = total.pauses.flatMap(([a, b]) => [[a, 4], [b, 0]]);
 
-    recs.forEach(r => {
+    recs.forEach((r, i) => {
       const ts = r.timestamp instanceof Date ? r.timestamp : new Date(r.timestamp);
       if (isNaN(ts.getTime())) return;
+      while (stops.length && stops[0][0] <= ts.getTime()) timerEvent(...stops.shift());
 
       writeU8(0x01); // Data header: local msg 1
 
@@ -2089,16 +2167,7 @@
       writeU8(cad != null ? Math.round(cad) : 0xFF);
 
       // distance (uint32, scale 100) -> rebased
-      let dist = typeof r.distance === "number" ? r.distance :
-                 typeof r.enhanced_distance === "number" ? r.enhanced_distance : null;
-      if (dist != null) {
-        if (distOffset === null) distOffset = dist;
-        dist = dist - distOffset;
-        if (dist < 0) dist = 0;
-        writeU32LE(Math.round(dist * 100));
-      } else {
-        writeU32LE(0xFFFFFFFF);
-      }
+      writeU32LE(metres[i] === null ? 0xFFFFFFFF : Math.round(metres[i] * 100));
 
       // speed (uint16, scale 1000)
       const spd = typeof r.enhanced_speed === "number" ? r.enhanced_speed :
@@ -2121,6 +2190,27 @@
         writeU8(0x7F); // invalid sint8
       }
     });
+
+    // Without a session no program knows the sport: the page said it was in the
+    // file, and it was not (audit CT-47).
+    timerEvent(total.end, 4);
+    const both = [
+      [253, "u32", at(total.end)], [2, "u32", at(total.start)],
+      [7, "u32", total.elapsed * 1000], [8, "u32", total.timer * 1000],
+      [9, "u32", total.distance == null ? null : total.distance * 100],
+    ];
+    const mmPerSec = v => v == null ? null : v * 1000;
+    message(19, 3, [...both, [0, "enum", 9], [1, "enum", 1], [254, "u16", 0],
+      [13, "u16", mmPerSec(total.avgSpeed)], [14, "u16", mmPerSec(total.maxSpeed)],
+      [15, "u8", total.avgHr], [16, "u8", total.maxHr], [17, "u8", total.avgCadence], [18, "u8", total.maxCadence],
+      [19, "u16", total.avgPower], [20, "u16", total.maxPower], [24, "enum", 7], [25, "enum", sport], [39, "enum", subSport]]);
+    message(18, 4, [...both, [0, "enum", 8], [1, "enum", 1], [254, "u16", 0],
+      [5, "enum", sport], [6, "enum", subSport], [25, "u16", 0], [26, "u16", 1],
+      [14, "u16", mmPerSec(total.avgSpeed)], [15, "u16", mmPerSec(total.maxSpeed)],
+      [16, "u8", total.avgHr], [17, "u8", total.maxHr], [18, "u8", total.avgCadence], [19, "u8", total.maxCadence],
+      [20, "u16", total.avgPower], [21, "u16", total.maxPower]]);
+    message(34, 5, [[253, "u32", at(total.end)], [0, "u32", total.timer * 1000], [1, "u16", 1],
+      [2, "enum", 0], [3, "enum", 26], [4, "enum", 1]]);
 
     // Build the complete file
     const dataSize = dataBytes.length;

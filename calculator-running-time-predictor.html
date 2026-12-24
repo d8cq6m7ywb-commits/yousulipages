@@ -171,7 +171,7 @@
       <div class="ys-cta-card" style="display: block;">
         <div class="ys-meta" style="color: var(--wf-coral);">Coach note</div>
         <h2 style="margin-top: 4px;">It&rsquo;s a power-law projection, not a coaching plan.</h2>
-        <p>The math behind this calculator is a Riegel-style power law: <code style="background: rgba(255,255,255,0.1); padding: 2px 8px; border-radius: 4px;">T<sub>2</sub> = T<sub>1</sub> &times; (D<sub>2</sub>/D<sub>1</sub>)<sup>k</sup></code>. The exponent <em>k</em> reflects how much you slow down as the distance grows. We use <strong>1.03</strong> for a perfect day, <strong>1.06</strong> for normal, and <strong>1.12</strong> for poor, bracketing the 1.05&ndash;1.07 range that fits most well-trained endurance athletes.</p>
+        <p>The math behind this calculator is a Riegel-style power law: <code style="background: rgba(255,255,255,0.1); padding: 2px 8px; border-radius: 4px;">T<sub>2</sub> = T<sub>1</sub> &times; (D<sub>2</sub>/D<sub>1</sub>)<sup>k</sup></code>. The exponent <em>k</em> reflects how much you slow down as the distance grows. We use <strong>1.03</strong> for a perfect day, <strong>1.06</strong> for normal, and <strong>1.12</strong> for poor, bracketing the 1.05&ndash;1.07 range that fits most well-trained endurance athletes. For a race shorter than yours 1.03 and 1.12 change places, because there the larger exponent gives the faster time.</p>
         <p style="margin-top: 10px;">A few things this <em>doesn&rsquo;t</em> know:</p>
         <ul class="ys-card-bullets" style="margin-top: 8px;">
           <li>Your aerobic base, a sub-3:00 marathoner&rsquo;s 5K projects very differently from a sprinter&rsquo;s</li>
@@ -383,11 +383,14 @@
           return;
         }
 
-        var exponents = { perfect: 1.03, normal: 1.06, poor: 1.12 };
         resBody.innerHTML = '';
 
         DISTANCES.forEach(function (d) {
           var ratio = d.m / distM;
+          // For a shorter race the largest exponent gives the fastest time:
+          // "Poor day" was faster than "Perfect day" (calculators audit CT-23).
+          var exponents = ratio < 1 ? { perfect: 1.12, normal: 1.06, poor: 1.03 }
+                                    : { perfect: 1.03, normal: 1.06, poor: 1.12 };
           var times = {
             perfect: t * Math.pow(ratio, exponents.perfect),
             normal:  t * Math.pow(ratio, exponents.normal),

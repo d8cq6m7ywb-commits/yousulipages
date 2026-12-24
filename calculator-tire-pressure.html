@@ -804,15 +804,16 @@
         let bike   = parseFloat($('bikeWeight').value) || 0;
         // Tyre width is mm in BOTH unit systems: road and gravel tyres are
         // labelled in mm, only MTB tyres in inches. Under 5 can only be inches
-        // (2.1, 2.25), so it is converted; an empty width is 25 mm (2026-10-18,
-        // same rule as grepiac.com and new.yousuli.co).
+        // (2.1, 2.25), so it is converted. An empty width is asked for: it
+        // counted as 25 mm without a word (calculators audit CT-49).
         const tyreMm = w => (w < 5 ? w * 25.4 : w);
-        let fW     = parseFloat($('frontTireWidth').value) || 25;
-        let rW     = parseFloat($('rearTireWidth').value)  || 25;
+        let fW     = parseFloat($('frontTireWidth').value) || 0;
+        let rW     = parseFloat($('rearTireWidth').value)  || 0;
 
         if (rider <= 0) return showError('Enter a valid rider weight.');
+        if (posture === 'tandem' && stoker <= 0) return showError('Enter the weight of the stoker.');
         if (bike  <= 0) return showError('Enter a valid bike weight.');
-        if (fW <= 0 || rW <= 0) return showError('Enter valid tire widths.');
+        if (fW <= 0 || rW <= 0) return showError('Enter the width of both tires. It is printed on the side of the tire, for example 28.');
         fW = tyreMm(fW);
         rW = tyreMm(rW);
 
@@ -984,7 +985,8 @@
           'pumpAlt', 'rideAlt', 'pumpTemp', 'rideTemp'
         ];
         const recalc = () => {
-          if ($('resultBlock') && $('resultBlock').classList.contains('active')) calc();
+          // Also after a message: the box that was empty is being filled in.
+          if ($('resultBlock').classList.contains('active') || errEl.classList.contains('active')) calc();
         };
         ids.forEach(id => {
           const el = $(id);

@@ -211,10 +211,19 @@
             <summary>Calibration, back-solve Cr from a known swim time</summary>
             <div class="acc-body">
               <p style="font-size: 0.92rem; color: var(--ys-muted); margin-bottom: 12px;">If you have a recent honest swim time, we&rsquo;ll work backward to find your Cr. That gets pushed into the main calculator.</p>
-              <div style="display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 12px; align-items: end;">
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; align-items: end;">
                 <div>
                   <label>Known distance</label>
                   <div class="row"><input type="number" id="calDist" min="25" step="25" value="400" /><span class="unit">m</span></div>
+                </div>
+                <div>
+                  <label>Swum in</label>
+                  <select id="calEnv">
+                    <option value="pool25y">Pool 25 yd</option>
+                    <option value="pool25">Pool 25 m</option>
+                    <option value="pool50" selected>Pool 50 m</option>
+                    <option value="same">The conditions above</option>
+                  </select>
                 </div>
                 <div>
                   <label>Time minutes</label>
@@ -408,6 +417,21 @@
         }
       }
 
+      /** The share of VO2max for a distance: the box when the page stands at that
+       *  distance, else from the table, between two lines in proportion. */
+      function fractionFor(metres) {
+        if (metres === getDistance()) return safeNum($('fraction').value) / 100;
+        const rows = Object.keys(DIST_DEFAULTS).map(Number).sort((a, b) => a - b);
+        if (metres <= rows[0]) return DIST_DEFAULTS[rows[0]] / 100;
+        const at = rows.findIndex(m => m >= metres);
+        if (at < 0) return DIST_DEFAULTS[rows[rows.length - 1]] / 100;
+        const [low, high] = [rows[at - 1], rows[at]], [f1, f2] = [DIST_DEFAULTS[low], DIST_DEFAULTS[high]];
+        return (f1 + (f2 - f1) * Math.log(metres / low) / Math.log(high / low)) / 100;
+      }
+
+      /* With the distance and the conditions of the known swim. It took those of
+         the race on screen, and no kinetics: 400 m in 6:00 came back as 6:25
+         (calculators audit CT-34). */
       function calibrate() {
         const calDist = safeNum($('calDist').value);
         const cm = safeNum($('calMin').value) || 0;
@@ -415,11 +439,13 @@
         const calT = cm * 60 + cs;
 
         const vo2 = safeNum($('vo2').value);
-        const frac = safeNum($('fraction').value) / 100;
-        const envKey = $('env').value;
-        const draft = safeNum($('draft').value);
-        const chop = safeNum($('chop').value);
-        const sight = safeNum($('sight').value);
+        let frac = fractionFor(calDist);
+        if ($('kinetics').checked && calDist <= 400 && calT > 0) {
+          frac = meanFraction(frac, calT, safeNum($('tau').value));
+        }
+        const same = $('calEnv').value === 'same';
+        const envKey = $(same ? 'env' : 'calEnv').value;
+        const [draft, chop, sight] = ['draft', 'chop', 'sight'].map(id => (same ? safeNum($(id).value) : 1));
 
         if ([calDist, calT, vo2, frac, draft, chop, sight].some(v => !Number.isFinite(v) || v <= 0)) {
           $('calResult').textContent = 'enter valid values';

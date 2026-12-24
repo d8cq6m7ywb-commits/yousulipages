@@ -74,7 +74,34 @@ function readCommonInputs() {
 }
 
 // ---------- SINGLE-POINT CDA CALCULATOR ----------
-function switchUnit() { noResult(); }
+// The boxes are read in the unit chosen, so their labels say it.
+function labelUnits() {
+  const imperial = document.getElementById("unit").value === "imperial";
+  document.querySelectorAll("[data-unit]").forEach((el) => {
+    el.textContent = el.dataset.unit.split("|")[imperial ? 1 : 0];
+  });
+}
+function switchUnit() { convertBoxes(); labelUnits(); noResult(); }
+
+/** The numbers go along with the unit. Only the words did: 70 kg, 9 kg and
+ *  30 km were read as pounds and miles, a CdA of 0.111 (audit CT-17). */
+const UNIT_BOXES = {
+  // factor, digits in metric, digits in imperial: enough to come back the same
+  "rider-weight-kg": [2.20462, 1, 1], "clothes-gear-kg": [2.20462, 1, 1], "bike-weight-kg": [2.20462, 1, 1],
+  "distance-km": [1 / 1.60934, 2, 3], "total-climb-m": [3.28084, 0, 0], "wind-kmh": [1 / 1.60934, 1, 2],
+};
+let unitNow = "metric";
+function convertBoxes() {
+  const to = document.getElementById("unit").value;
+  if (to === unitNow) return;
+  unitNow = to;
+  Object.keys(UNIT_BOXES).forEach((id) => {
+    const [factor, metric, imperial] = UNIT_BOXES[id];
+    const box = document.getElementById(id), typed = parseFloat(box.value);
+    if (!isNaN(typed)) box.value = +(to === "imperial" ? typed * factor : typed / factor)
+      .toFixed(to === "imperial" ? imperial : metric);
+  });
+}
 
 /** No number on the page: it opened with the CdA of its example boxes, and a
  *  ride without a usable second left that number standing as its result. */
@@ -180,7 +207,8 @@ function _cdaInit() {
 }
 
 function resetValues() {
-  document.getElementById("unit").value = "metric";
+  document.getElementById("unit").value = unitNow = "metric";
+  labelUnits();
   document.getElementById("pmLocation").value = "crank";
   document.getElementById("altitude").value = 100;
   document.getElementById("tempC").value = 20;
@@ -1233,9 +1261,11 @@ function analyseCdAFromRecords(records, env, cfg, windRecords) {
     const absGrade = Math.abs(grade);
 
     // FIX #7: explicit transition category instead of silent "other"
+    // Uphill only: above 24 km/h a slope of 2 % is nearly always down, and
+    // those seconds became the CdA "for climbing" (calculators audit CT-40).
     const cat = (absGrade <= 0.01) ? "race"
               : (absGrade <= 0.02) ? "transition"
-              : "climb";
+              : (grade > 0) ? "climb" : "descent";
 
     // Collect Ghibli CdA — use same speed/power/grade filters for apple-to-apple
     // Ghibli code 1 = valid sensor reading
@@ -1556,7 +1586,7 @@ function renderFitAnalysis(a, summaryEl, statsTable, statsBody) {
     { label: "Race / flat, \u226540 km/h",     s: a.raceHigh40,    note: "subset of race" },
     { label: "Race / flat, \u226545 km/h",     s: a.raceHigh45,    note: "subset of race" },
     { label: "Transition",                s: a.transSummary,  note: "1% < |grade| \u2264 2%" },
-    { label: "Climb / relaxed",           s: a.climbSummary,  note: "grade > 2%" },
+    { label: "Climb / relaxed",           s: a.climbSummary,  note: "uphill, grade > 2%" },
     { label: "Climb / relaxed, \u226524 km/h", s: a.climbHigh,     note: "subset of climb" }
   );
 
@@ -2246,7 +2276,7 @@ function exportStatsCSV() {
     ["Race / flat >= 40 km/h", a.raceHigh40.n,    fmt(a.raceHigh40.median),    fmt(a.raceHigh40.p25),    fmt(a.raceHigh40.p75),    "subset of race"],
     ["Race / flat >= 45 km/h", a.raceHigh45.n,    fmt(a.raceHigh45.median),    fmt(a.raceHigh45.p25),    fmt(a.raceHigh45.p75),    "subset of race"],
     ["Transition",            a.transSummary.n,  fmt(a.transSummary.median),  fmt(a.transSummary.p25),  fmt(a.transSummary.p75),  "1% < |grade| <= 2%"],
-    ["Climb / relaxed",       a.climbSummary.n,  fmt(a.climbSummary.median),  fmt(a.climbSummary.p25),  fmt(a.climbSummary.p75),  "grade > 2%"],
+    ["Climb / relaxed",       a.climbSummary.n,  fmt(a.climbSummary.median),  fmt(a.climbSummary.p25),  fmt(a.climbSummary.p75),  "uphill, grade > 2%"],
     ["Climb >= 24 km/h",      a.climbHigh.n,     fmt(a.climbHigh.median),     fmt(a.climbHigh.p25),     fmt(a.climbHigh.p75),     "subset of climb"]
   ];
   // Add Ghibli row if present
