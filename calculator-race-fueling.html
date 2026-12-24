@@ -1279,19 +1279,22 @@
     return{at,all:sum(run.cups)*stops,taken:sum(at.map(sum)),stops};
   }
   function drinkCheck(race,ath,given){
-    if(noSweatRate().length)return null;
-    const share=ath.drinkMost||{},most=drinkLimit(race,ath);
+    const share=ath.drinkMost||{},most=drinkLimit(race,ath),missing=noSweatRate();
+    // With a rate for one leg only, that leg is judged by itself.
+    const only=missing.length?['bike','run'].filter(s=>!missing.includes(s)&&race[s+'Min']>0)[0]:'';
+    if(missing.length&&!only)return null;
+    if(only){given={...given,all:given[only]};most.all=most[only];missing.forEach(s=>{given[s]=most[s]=0;});}
     const over=given.all-most.all,room=Math.max(150,0.05*most.all);
-    return{given,most,average:Object.keys(share).length>0,legs:['bike','run'].filter(s=>given[s]-most[s]>room),
+    return{given,most,on:only?` on the ${only}`:'',average:only?only in share:Object.keys(share).length>0,legs:['bike','run'].filter(s=>given[s]-most[s]>room),
       level:over>Math.min(1000,(ath.weight||50)*20)?'red':over>room?'yellow':''};
   }
   function drinkWarning(c){
     const ml=n=>`${fmt(Math.round(n/10)*10)} ml`,legs=c.legs.length?c.legs:['bike','run'].filter(s=>c.given[s]>0);
     const less={run:`The run gives ${ml(c.given.run)}: take less before the run or from the flasks.`,bike:`The bike gives ${ml(c.given.bike)}: drink less from the bottles there.`};
     const fix=legs.map(s=>less[s]).join(' ');
-    if(!c.level)return c.legs.length?`<strong>More to drink on the ${c.legs.join(' and the ')} than ${c.average?'a plan from an average should give':'you sweat there'}.</strong> Over the whole race it stays below. ${fix}`:'';
-    return c.average?`<strong>Too much to drink for a plan from an average: ${ml(c.given.all)}, and ${ml(c.most.all)} is the most.</strong> You may sweat less than the average. Drinking more than you sweat is dangerous in a long race. ${fix}`
-      :`<strong>More to drink than you sweat: ${ml(c.given.all)}, for a sweat loss of about ${ml(c.most.all)}.</strong> That is dangerous in a long race. ${fix}`;
+    if(!c.level)return c.legs.length&&!c.on?`<strong>More to drink on the ${c.legs.join(' and the ')} than ${c.average?'a plan from an average should give':'you sweat there'}.</strong> Over the whole race it stays below. ${fix}`:'';
+    return c.average?`<strong>Too much to drink${c.on} for a plan from an average: ${ml(c.given.all)}, and ${ml(c.most.all)} is the most.</strong> You may sweat less than the average. Drinking more than you sweat is dangerous in a long race. ${fix}`
+      :`<strong>More to drink${c.on} than you sweat: ${ml(c.given.all)}, for a sweat loss of about ${ml(c.most.all)}.</strong> That is dangerous in a long race. ${fix}`;
   }
   function weightColour(lossKg,pct){
     if(lossKg<0)return -lossKg>1||-pct>2?'#ef4444':-lossKg>0.2?'#eab308':'#22c55e';
@@ -1383,7 +1386,9 @@
   }
 
   /* ── RENDERING ────────────────────────────────────────────────── */
-  function renderSummary(t,race){
+  // The change of weight goes by what the plan gives. Before it is built there is no plan:
+  // "borderline loss, drink more" stood above a saved plan with a gain of 5 kg.
+  function renderSummary(t,race,given){
     const b=t.burns;const choT=Math.round(t.choBikeHr*(race.bikeMin/60)+t.choRunHr*(race.runMin/60));
     const bwCls='color:'+weightColour(t.bwLossKg,t.bwLossPct);
     const noRate=noSweatRate();
@@ -1393,7 +1398,7 @@
       <div class="stat"><h4>Expected burn</h4><p>Swim ${b.swim} • Bike ${b.bike} • Run ${b.run}</p><p><strong>Total: ${b.swim+b.bike+b.run} kcal</strong></p></div>
       <div class="stat"><h4>Carbohydrates</h4><p>Bike ${t.choBikeHr} g/h • Run ${t.choRunHr} g/h</p><p><strong>Total target: ${choT} g</strong></p></div>
       <div class="stat"><h4>Hydration &amp; sodium</h4><p>Bike ${drink('bike',t.bikeMLhr,t.bikeNaHr)}</p><p>Run ${drink('run',t.runMLhr,t.runNaHr)}</p>${notYours}</div>
-      <div class="stat"><h4>Projected BW change</h4>${weightUnknown()?`<p>Not known ${weightUnknown()}</p>`:`<p>Sweat loss: ~${fmt(t.totalSweatL,1)} L</p><p style="${bwCls};font-weight:700">${fmt(Math.abs(t.bwLossKg),1)} kg ${t.bwLossKg>=0?'loss':'gain'} (${fmt(Math.abs(t.bwLossPct),1)}%)</p>`}${notYours}</div>
+      <div class="stat"><h4>Projected BW change</h4>${weightUnknown()?`<p>Not known ${weightUnknown()}</p>`:`<p>Sweat loss: ~${fmt(t.totalSweatL,1)} L</p>${!given?'<p>Build the schedule to see it</p>':`<p style="${bwCls};font-weight:700">${fmt(Math.abs(t.bwLossKg),1)} kg ${t.bwLossKg>=0?'loss':'gain'} (${fmt(Math.abs(t.bwLossPct),1)}%)</p>`}`}${notYours}</div>
     </div>`;
   }
 
@@ -1414,7 +1419,7 @@
     if(drunk&&drinkWarning(drunk))w.unshift({cls:drunk.level==='red'?'warning-red':'warning-yellow',msg:drinkWarning(drunk)});
     if(unsure.length){
       const hour=s=>given[s]/(given[s+'Min']/60),ten=n=>fmt(Math.round(n/10)*10),lot=unsure.filter(s=>hour(s)>1.15*carefulMl(s));
-      w.push({cls:lot.length?'warning-red':'warning-yellow',msg:`${lot.length?`<strong>A lot to drink on the ${lot.join(' and the ')}.</strong> `:''}Without a sweat rate the page does not know how much you can drink. This hour plan gives ${unsure.map(s=>`${ten(hour(s))} ml an hour on the ${s}`).join(' and ')}.${lot.length?` For your body size, ${lot.map(s=>`${ten(carefulMl(s))} ml on the ${s}`).join(' and ')} is a careful amount. Take fewer cups or bottles.`:''} Drink when you are thirsty.`});
+      w.push({cls:lot.length?'warning-red':'warning-yellow',msg:`${lot.length?`<strong>A lot to drink on the ${lot.join(' and the ')}.</strong> `:''}Without a sweat rate the page does not know how much you can drink. This hour plan gives ${unsure.map(s=>`${ten(hour(s))} ml an hour on the ${s}`).join(' and ')}.${lot.length?` For your body size, ${lot.map(s=>`${ten(carefulMl(s))} ml on the ${s}`).join(' and ')} is a careful amount. Take fewer bottles, or less before the leg.`:''} Drink when you are thirsty.`});
     }
     const example=sweatIs('example'),line=$('sweatSource');
     line.textContent=example.length?`${example.length===2?'Both rates are':`The ${example[0]} rate is`} an example, not yours. Type your own, or empty the box.`
@@ -1432,8 +1437,8 @@
     // BW: separate handling for loss (positive bwLossKg) vs gain
     // (negative bwLossKg = over-drinking). Gain > 1 kg flags
     // potential hyponatremia risk (B.2).
-    if(weightUnknown()){
-      // Without every rate the change of weight is not known.
+    if(!given||weightUnknown()){
+      // Not known without a plan, or without every rate.
     } else if(t.bwLossKg < -1){
       if(!drunk)w.push({cls:'warning-yellow',msg:`Projected fluid gain of ${fmt(Math.abs(t.bwLossKg),1)} kg (${fmt(Math.abs(t.bwLossPct),1)}% BW), intake exceeds sweat loss. Hyponatremia risk, especially with low-sodium fluids. Reduce fluid intake or shift toward higher-sodium products (PH 1000 / 1500, Mortal Mix, salt tabs).`});
     } else if(t.bwLossPct>3.5){
@@ -1743,7 +1748,7 @@
     const given={bike:bikeLegTot.fluid,run:runLegTot.fluid,all:raceAct.fluid,bikeMin,runMin,cups};
     const drunk=drinkCheck(race,ath,given);
     t.bwLossKg=t.totalSweatL-raceAct.fluid/1000;t.bwLossPct=ath.weight>0?t.bwLossKg/ath.weight*100:0;
-    renderSummary(t,race);renderWarnings(t,ath,drunk,given);
+    renderSummary(t,race,given);renderWarnings(t,ath,drunk,given);
     addRow(tb,runStart+runMin+1,'seg-green','Race Total',{cho:`${fmt(raceAct.cho,0)} / ${fmt(bPC+rPC,0)}`,kcal:raceAct.kcal,fluid:`${fmt(raceAct.fluid,0)} / ${goal(['bike','run'],bPM+rPM)}`,na:`${fmt(raceAct.na,0)} / ${goal(['bike','run'],bPN+rPN)}`,k:raceAct.k,caf:raceAct.caf},'','race-total');
 
     // Deficit warnings, append after leg totals are computed so the user
