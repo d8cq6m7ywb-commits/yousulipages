@@ -219,6 +219,7 @@
     .vp-calc-host .coggan-match strong { color: var(--wf-coral); }
   </style>
   <script src="assets/decimal-comma.js?v=20260926" defer data-every-text-box></script>
+  <script src="assets/clock-boxes.js?v=20261224" defer></script>
 </head>
 <body>
 
@@ -319,7 +320,7 @@
             <div id="customDurField" style="display: none;">
               <label>Custom duration</label>
               <div class="row">
-                <input type="number" id="customDur" min="60" step="1" value="1200" />
+                <input type="number" id="customDur" data-clock="sec -1" min="60" step="1" value="1200" />
                 <span class="unit">sec</span>
               </div>
             </div>

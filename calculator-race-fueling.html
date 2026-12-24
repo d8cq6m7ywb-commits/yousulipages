@@ -402,6 +402,7 @@
     }
   </style>
   <script src="assets/decimal-comma.js?v=20260926" defer data-every-text-box></script>
+  <script src="assets/clock-boxes.js?v=20261224" defer></script>
 </head>
 <body>
 
@@ -479,6 +480,8 @@
                 <div><label>Bike sweat rate (L/h) <span class="tip" tabindex="0">&#9432;<span class="tip-text">Measure by weighing before/after a 1h workout. Typical range: 0.5&ndash;2.5 L/h. Changing conditions auto-adjusts these values.</span></span></label><input id="sweatBike" type="number" value="1.0" step="0.1"></div>
                 <div><label>Run sweat rate (L/h) <span class="tip" tabindex="0">&#9432;<span class="tip-text">Running sweat rate is usually 10&ndash;20% higher than biking due to less airflow cooling. Adjust based on your data.</span></span></label><input id="sweatRun" type="number" value="1.2" step="0.1"></div>
               </div>
+              <div class="muted" id="sweatSource" role="status"></div>
+              <input type="hidden" id="sweatBikeFrom" value="example"><input type="hidden" id="sweatRunFrom" value="example">
               <div class="row-2col">
                 <div>
                   <label>Sweat type</label>
@@ -506,9 +509,9 @@
               <label>Race start (HH:MM)</label>
               <input id="raceStart" type="time" value="07:00">
               <div class="grid">
-                <div class="col-6"><label>Swim split (min)</label><input id="swimMin" type="number" value="35" step="1"></div>
-                <div class="col-6"><label>Bike split (min)</label><input id="bikeMin" type="number" value="160" step="1"></div>
-                <div class="col-6"><label>Run split (min)</label><input id="runMin" type="number" value="105" step="1"></div>
+                <div class="col-6"><label>Swim split (min)</label><input id="swimMin" data-clock="min 2" type="number" value="35" step="1"></div>
+                <div class="col-6"><label>Bike split (min)</label><input id="bikeMin" data-clock="min 10" type="number" value="160" step="1"></div>
+                <div class="col-6"><label>Run split (min)</label><input id="runMin" data-clock="min 7" type="number" value="105" step="1"></div>
                 <div class="col-6"><label>Bike power (W)</label><input id="bikeW" type="number" value="220" step="1"></div>
               </div>
               <div class="muted" id="paceDisplay"></div>
@@ -673,8 +676,8 @@
                 <div><strong>T1</strong><br><label><input id="t1On" type="checkbox" checked> Allow nutrition in T1</label></div>
                 <div><strong>T2</strong><br><label><input id="t2On" type="checkbox" checked> Allow nutrition in T2</label></div>
                 <div class="row-2col">
-                  <div><label>T1 time (min)</label><input id="t1Time" type="number" value="3" step="1" min="0"></div>
-                  <div><label>T2 time (min)</label><input id="t2Time" type="number" value="2" step="1" min="0"></div>
+                  <div><label>T1 time (min)</label><input id="t1Time" data-clock="min -1" type="number" value="3" step="1" min="0"></div>
+                  <div><label>T2 time (min)</label><input id="t2Time" data-clock="min -1" type="number" value="2" step="1" min="0"></div>
                 </div>
               </div>
               <div class="grid" style="grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;">
@@ -1014,6 +1017,7 @@
 
   <!-- ============ FUELING CALCULATOR ENGINE ============ -->
   <script>
+
   /* ==========================================================================
      TRIATHLON RACE-DAY FUELING CALCULATOR
      Imported from yousuli-platform/yousuli/core/static/calculators/triathlon_fueling_calculator.html
@@ -1222,7 +1226,25 @@
   }
 
   /* ── INPUT READERS ────────────────────────────────────────────── */
-  function getAthlete(){return{weight:+$('weight').value||0,height:+$('height').value||0,sweatBike:+$('sweatBike').value||0,sweatRun:+$('sweatRun').value||0,sweatNa:+$('sweatNa').value||0};}
+  /* The page opens with a sweat rate of nobody, and made a drinking plan of it: an
+     athlete of 48 kg who sweats half of that was told to drink 4.6 kg too much, which
+     can kill in a long race. So each rate is one of: 'ok' (typed), 'example', 'none'
+     (empty or 0) or 'wrong' (nobody sweats more than 4 L/h; 1200 was a rate in ml).
+     'none' and 'wrong' give no target. The same rules as on Grepiac. */
+  const SWEAT_EXAMPLE={bike:1.0,run:1.2},SWEAT_MOST=4;
+  function sweatState(sport){
+    const [name,mult]=sport==='bike'?['sweatBike','bikeMult']:['sweatRun','runMult'];
+    const typed=$(name).value.trim(),n=+typed;
+    if(!n)return 'none';
+    if(!(n>0&&n<=SWEAT_MOST))return 'wrong';
+    // A plan saved before this day does not say where its rate comes from.
+    const example=Object.values(CONDITIONS).some(c=>+(SWEAT_EXAMPLE[sport]*c[mult]).toFixed(1)===n);
+    return $(name+'From').value==='example'&&example?'example':'ok';
+  }
+  function sweatIs(state){return['bike','run'].filter(s=>sweatState(s)===state);}
+  function noSweatRate(){return sweatIs('none').concat(sweatIs('wrong'));}
+  function sweatRate(sport){return['none','wrong'].includes(sweatState(sport))?0:+$(sport==='bike'?'sweatBike':'sweatRun').value;}
+  function getAthlete(){return{weight:+$('weight').value||0,height:+$('height').value||0,sweatBike:sweatRate('bike'),sweatRun:sweatRate('run'),sweatNa:+$('sweatNa').value||0};}
   function getRace(){
     const dk=$('raceDistance').value;const d=DIST[dk];
     const swimMin=+$('swimMin').value||0,bikeMin=+$('bikeMin').value||0,runMin=+$('runMin').value||0;
@@ -1308,16 +1330,30 @@
   function renderSummary(t,race){
     const b=t.burns;const choT=Math.round(t.choBikeHr*(race.bikeMin/60)+t.choRunHr*(race.runMin/60));
     const bwCls=Math.abs(t.bwLossPct)<2?'color:#22c55e':Math.abs(t.bwLossPct)<3.5?'color:#eab308':'color:#ef4444';
+    const noRate=noSweatRate();
+    const drink=(sport,ml,na)=>noRate.includes(sport)?'no sweat rate, no target':`${fmt(ml)} ml/h • Na ~${Math.round(na)} mg/h`;
+    const notYours=sweatIs('example').length?'<p style="color:#b91c1c;font-weight:700">From an example sweat rate, not yours</p>':'';
     $('summary').innerHTML=`<div class="stat-grid">
       <div class="stat"><h4>Expected burn</h4><p>Swim ${b.swim} • Bike ${b.bike} • Run ${b.run}</p><p><strong>Total: ${b.swim+b.bike+b.run} kcal</strong></p></div>
       <div class="stat"><h4>Carbohydrates</h4><p>Bike ${t.choBikeHr} g/h • Run ${t.choRunHr} g/h</p><p><strong>Total target: ${choT} g</strong></p></div>
-      <div class="stat"><h4>Hydration &amp; sodium</h4><p>Bike ${fmt(t.bikeMLhr)} ml/h • Na ~${Math.round(t.bikeNaHr)} mg/h</p><p>Run ${fmt(t.runMLhr)} ml/h • Na ~${Math.round(t.runNaHr)} mg/h</p></div>
-      <div class="stat"><h4>Projected BW change</h4><p>Sweat loss: ~${fmt(t.totalSweatL,1)} L</p><p style="${bwCls};font-weight:700">${fmt(Math.abs(t.bwLossKg),1)} kg ${t.bwLossKg>=0?'loss':'gain'} (${fmt(Math.abs(t.bwLossPct),1)}%)</p></div>
+      <div class="stat"><h4>Hydration &amp; sodium</h4><p>Bike ${drink('bike',t.bikeMLhr,t.bikeNaHr)}</p><p>Run ${drink('run',t.runMLhr,t.runNaHr)}</p>${notYours}</div>
+      <div class="stat"><h4>Projected BW change</h4>${noRate.length?'<p>Not known without a sweat rate</p>':`<p>Sweat loss: ~${fmt(t.totalSweatL,1)} L</p><p style="${bwCls};font-weight:700">${fmt(Math.abs(t.bwLossKg),1)} kg ${t.bwLossKg>=0?'loss':'gain'} (${fmt(Math.abs(t.bwLossPct),1)}%)</p>`}${notYours}</div>
     </div>`;
   }
 
+  function sweatWarnings(){
+    const of=list=>list.map(s=>`${s} ${$(s==='bike'?'sweatBike':'sweatRun').value} L/h`).join(', ');
+    const example=sweatIs('example'),none=sweatIs('none'),wrong=sweatIs('wrong'),w=[];
+    if(example.length)w.push({cls:'warning-red',msg:`<strong>The sweat rate is an example, not yours (${of(example)}).</strong> Do not drink by this plan. Somebody who sweats less would drink far too much, and that is dangerous in a long race. Do a sweat test, or type your own rate. Empty the box for a plan without drinking targets.`});
+    if(none.length)w.push({cls:'warning-red',msg:`<strong>No sweat rate for the ${none.join(' and the ')}, so there is no drinking target.</strong> Do a sweat test, or type your own rate.`});
+    if(wrong.length)w.push({cls:'warning-red',msg:`<strong>This sweat rate can not be right (${of(wrong)}).</strong> The box takes liters an hour, for example 0.8. Nobody sweats more than ${SWEAT_MOST}.`});
+    return w;
+  }
   function renderWarnings(t,ath){
-    const w=[];
+    const w=sweatWarnings();
+    const example=sweatIs('example'),line=$('sweatSource');
+    line.textContent=example.length?`${example.length===2?'Both rates are':`The ${example[0]} rate is`} an example, not yours. Type your own, or empty the box.`:'';
+    line.style.color='#b91c1c';
     const maxCHO=Math.max(t.choBikeHr,t.choRunHr);
     if(maxCHO>120)w.push({cls:'warning-red',msg:`CHO target ${maxCHO} g/h exceeds standard guidelines (max ~120 g/h). Some elite athletes tolerate higher rates, ensure well-trained gut and dual-transport carbs (glucose + fructose).`});
     else if(maxCHO>90)w.push({cls:'warning-yellow',msg:`CHO target ${maxCHO} g/h is high. Ensure you use dual-transport carbs (glucose + fructose) and have trained at this rate.`});
@@ -1328,7 +1364,9 @@
     // BW: separate handling for loss (positive bwLossKg) vs gain
     // (negative bwLossKg = over-drinking). Gain > 1 kg flags
     // potential hyponatremia risk (B.2).
-    if(t.bwLossKg < -1){
+    if(noSweatRate().length){
+      // Without every rate the change of weight is not known.
+    } else if(t.bwLossKg < -1){
       w.push({cls:'warning-yellow',msg:`Projected fluid gain of ${fmt(Math.abs(t.bwLossKg),1)} kg (${fmt(Math.abs(t.bwLossPct),1)}% BW), intake exceeds sweat loss. Hyponatremia risk, especially with low-sodium fluids. Reduce fluid intake or shift toward higher-sodium products (PH 1000 / 1500, Mortal Mix, salt tabs).`});
     } else if(t.bwLossPct>3.5){
       w.push({cls:'warning-red',msg:`Projected BW loss ${fmt(t.bwLossPct,1)}% exceeds safe threshold (&gt;3.5%). Increase fluid intake or reduce sweat rate expectations.`});
@@ -1803,6 +1841,8 @@
   function loadPlan(){
     const name=$('loadPlan').value;if(!name)return;
     const plans=getSaved();const data=plans[name];if(!data)return;
+    // A plan of before 24 Dec 2026 does not say where its sweat rate comes from.
+    $('sweatBikeFrom').value=$('sweatRunFrom').value='example';
     Object.entries(data).forEach(([id,val])=>{
       const el2=$(id);if(!el2)return;
       if(el2.type==='checkbox')el2.checked=!!val;
@@ -1878,9 +1918,12 @@
 
         const targets = $('briefTargets');
         if(targets){
+          const noRate = noSweatRate();
+          const drink = (sport, ml, na) => noRate.includes(sport) ? 'no sweat rate, no drinking target' : `${fmtNum(ml)} ml fluid • ${fmtNum(na)} mg Na`;
           targets.innerHTML = `
-            <div><strong>Bike:</strong> ${fmtNum(t.choBikeHr)} g CHO • ${fmtNum(t.bikeMLhr)} ml fluid • ${fmtNum(t.bikeNaHr)} mg Na</div>
-            <div><strong>Run:</strong> ${fmtNum(t.choRunHr)} g CHO • ${fmtNum(t.runMLhr)} ml fluid • ${fmtNum(t.runNaHr)} mg Na</div>
+            <div><strong>Bike:</strong> ${fmtNum(t.choBikeHr)} g CHO • ${drink('bike', t.bikeMLhr, t.bikeNaHr)}</div>
+            <div><strong>Run:</strong> ${fmtNum(t.choRunHr)} g CHO • ${drink('run', t.runMLhr, t.runNaHr)}</div>
+            ${sweatIs('example').length ? '<div style="color:#b91c1c;font-weight:700;">The sweat rate is an example, not yours. Do not drink by this plan.</div>' : ''}
             <div style="color:#666; margin-top:2px;">Caffeine strategy: <strong>${race.cafStrategy}</strong></div>
           `;
         }
@@ -1892,8 +1935,8 @@
           const bPN = t.bikeNaHr * bikeH, rPN = t.runNaHr * runH;
           totals.innerHTML = `
             <div><strong>CHO:</strong> ${fmtNum(bPC+rPC)} g <span style="color:#888;">(bike ${fmtNum(bPC)} + run ${fmtNum(rPC)})</span></div>
-            <div><strong>Fluid:</strong> ${fmtNum(bPM+rPM)} ml <span style="color:#888;">(bike ${fmtNum(bPM)} + run ${fmtNum(rPM)})</span></div>
-            <div><strong>Sodium:</strong> ${fmtNum(bPN+rPN)} mg</div>
+            ${noSweatRate().length ? '<div><strong>Fluid and sodium:</strong> not known without a sweat rate</div>' : `<div><strong>Fluid:</strong> ${fmtNum(bPM+rPM)} ml <span style="color:#888;">(bike ${fmtNum(bPM)} + run ${fmtNum(rPM)})</span></div>
+            <div><strong>Sodium:</strong> ${fmtNum(bPN+rPN)} mg</div>`}
             <div style="color:#666; margin-top:2px;">Total race time: ${fmtNum(race.totalMin/60, 1)} h</div>
           `;
         }
@@ -2055,7 +2098,9 @@
     const actBWPct=sc.weight>0?(actBWL/sc.weight)*100:0;
     const cafMgKg=sc.weight>0?sc.cafTotal/sc.weight:0;
 
-    function scItem(label,act,tgt,unit){
+    const noRate=noSweatRate().length>0;
+    function scItem(label,act,tgt,unit,known=true){
+      if(!known)return`<div class="sc-item"><div class="sc-label">${label}</div><div class="sc-val">${fmt(act,0)} ${unit}</div><div class="sc-sub">no sweat rate, no target</div></div>`;
       const pct=tgt>0?(act/tgt)*100:100;
       const color=pct>=90?'#22c55e':pct>=75?'#eab308':'#ef4444';
       return`<div class="sc-item"><div class="sc-label">${label}</div><div class="sc-val">${fmt(act,0)}${unit?(' '+unit):''}</div><div class="sc-sub">${fmt(act,0)} / ${fmt(tgt,0)} (${fmt(pct,0)}%)</div><div class="sc-bar"><div class="sc-fill" style="width:${Math.min(100,pct)}%;background:${color}"></div></div></div>`;
@@ -2065,9 +2110,10 @@
 
     let h=`<div class="sc-grid">`;
     h+=scItem('CHO',sc.choAct,sc.choTgt,'g');
-    h+=scItem('Fluid',sc.fluidAct,sc.fluidTgt,'ml');
-    h+=scItem('Sodium',sc.naAct,sc.naTgt,'mg');
-    h+=`<div class="sc-item"><div class="sc-label">BW change</div><div class="sc-val" style="color:${bwColor}">${fmt(Math.abs(actBWL),1)} kg ${actBWL>=0?'loss':'gain'}</div><div class="sc-sub">${fmt(Math.abs(actBWPct),1)}% body weight</div></div>`;
+    h+=scItem('Fluid',sc.fluidAct,sc.fluidTgt,'ml',!noRate);
+    h+=scItem('Sodium',sc.naAct,sc.naTgt,'mg',!noRate);
+    if(noRate)h+=`<div class="sc-item"><div class="sc-label">BW change</div><div class="sc-val">–</div><div class="sc-sub">not known without a sweat rate</div></div>`;
+    else h+=`<div class="sc-item"><div class="sc-label">BW change</div><div class="sc-val" style="color:${bwColor}">${fmt(Math.abs(actBWL),1)} kg ${actBWL>=0?'loss':'gain'}</div><div class="sc-sub">${fmt(Math.abs(actBWPct),1)}% body weight</div></div>`;
     h+=`<div class="sc-item"><div class="sc-label">Caffeine</div><div class="sc-val" style="color:${cafColor}">${fmt(sc.cafTotal,0)} mg</div><div class="sc-sub">${fmt(cafMgKg,1)} mg/kg</div></div>`;
     h+=`</div>`;
     $('scorecard').innerHTML=h;
@@ -2151,6 +2197,10 @@
 
   $('sweatType').addEventListener('change',function(){$('sweatNa').value=this.value;updateLive();});
 
+  // A rate that somebody types is theirs.
+  document.addEventListener('input',e=>{
+    if((e.target.id==='sweatBike'||e.target.id==='sweatRun')&&(e.isTrusted||e.byHand))$(e.target.id+'From').value='typed';
+  },true);
   let baseSweat={bike:1.0,run:1.2};
   $('conditions').addEventListener('change',function(){
     const c=CONDITIONS[this.value];

@@ -152,6 +152,7 @@
     .crr-calc-host .out-value { color: #fff; font-weight: 700; font-family: var(--ys-font-display); letter-spacing: 0.02em; }
   </style>
   <script src="assets/decimal-comma.js?v=20260926" defer data-every-text-box></script>
+  <script src="assets/clock-boxes.js?v=20261224" defer></script>
 </head>
 <body>
 
@@ -363,9 +364,9 @@
               <div style="grid-column: 1 / -1;">
                 <label>Time (HH:MM:SS)</label>
                 <div class="row split">
-                  <input type="number" id="hh" min="0" step="1" value="1" />
+                  <input type="number" id="hh" data-next="mm" min="0" step="1" value="1" />
                   <span class="colon">:</span>
-                  <input type="number" id="mm" min="0" max="59" step="1" value="0" />
+                  <input type="number" id="mm" data-next="ss" min="0" max="59" step="1" value="0" />
                   <span class="colon">:</span>
                   <input type="number" id="ss" min="0" max="59" step="1" value="0" />
                 </div>

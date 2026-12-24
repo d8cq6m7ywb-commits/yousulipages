@@ -56,6 +56,7 @@
     .v2s-host .band-head { font-family: var(--ys-font-display); letter-spacing: 0.1em; text-transform: uppercase; font-size: 0.74rem; color: rgba(255,255,255,0.7); margin-bottom: 8px; }
   </style>
   <script src="assets/decimal-comma.js?v=20260926" defer data-every-text-box></script>
+  <script src="assets/clock-boxes.js?v=20261224" defer></script>
 </head>
 <body>
 
@@ -217,7 +218,7 @@
                 </div>
                 <div>
                   <label>Time minutes</label>
-                  <div class="row"><input type="number" id="calMin" min="0" max="120" step="1" value="6" /><span class="unit">min</span></div>
+                  <div class="row"><input type="number" id="calMin" data-next="calSec" min="0" max="120" step="1" value="6" /><span class="unit">min</span></div>
                 </div>
                 <div>
                   <label>Time seconds</label>
