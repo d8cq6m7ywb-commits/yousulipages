@@ -622,6 +622,7 @@
       }%, #DEE2E6 ${
         ((ele.value - ele.min) / (ele.max - ele.min)) * 100
       }%, #DEE2E6 100%)`;
+      if (setPace[ele.id] !== undefined) setPace[ele.id] = toMetric(ele.id, Number(ele.value));
       if (ele.id != "bike")
         ele.parentNode.parentNode.children[2].children[0].value = formatTime(ele.value);
       else {
@@ -667,6 +668,35 @@
 
     var currentUnit = "metric";
 
+    // The three paces as they were set, always metric (s/100 m, km/h, s/km), so
+    // that changing the tab and back gives the same pace again. Before 24
+    // December 2026 the tab kept the number: 25 km/h became 25 mph.
+    var setPace = { paceSwim: 120, bike: 25, run: 300 };
+    var perUnit = {
+      metric:   { paceSwim: [45, 180, 5], bike: [10, 50, 0.5], run: [170, 780, 5] },
+      imperial: { paceSwim: [40, 165, 5], bike: [6, 31, 0.5],  run: [275, 1255, 5] }
+    };
+    function inUnit(id, metric) {
+      if (currentUnit === "metric") return metric;
+      return id === "paceSwim" ? metric * 0.9144 : id === "bike" ? metric / 1.60934 : metric * 1.60934;
+    }
+    function toMetric(id, value) {
+      return value / inUnit(id, 1);
+    }
+
+    function showPacesInUnit() {
+      Object.keys(setPace).forEach(function (id) {
+        var ele = document.getElementById(id), limits = perUnit[currentUnit][id];
+        var value = inUnit(id, setPace[id]);
+        ele.min = limits[0];
+        ele.max = limits[1];
+        ele.step = limits[2];
+        changeSlider(ele, value);
+        ele.parentNode.parentNode.children[2].children[0].value =
+          id === "bike" ? String(Number(value.toFixed(1))) : formatTime(value);
+      });
+    }
+
     jQuery(document).ready(function () {
       jQuery(".distance-kms").bind("change", handleDistanceInputChangeEvent);
       jQuery(".distance-meters").bind("change", handleDistanceInputChangeEvent);
@@ -695,6 +725,7 @@
 
       updateDistances(jQuery("#ddlPaceType").val());
       updateUnits();
+      showPacesInUnit();
       calculatePaces();
     });
 
@@ -785,6 +816,7 @@
     }
 
     function formatTime(secs) {
+      secs = Math.round(secs);   // the whole time first, so it never says 12:60
       var hours = Math.floor(secs / 3600);
       var minutes = Math.floor((secs % 3600) / 60);
       var seconds = secs % 60;

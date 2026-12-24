@@ -1487,9 +1487,12 @@
   function placeTabs(qs,tks,tcs,auto,cafOpts){
     if(!auto||!qs.length)return;
     const lq=qs.length-1;
-    for(let i=0;i<2;i++){if(tcs[i]>0&&/^salt/.test(tks[i])){qs[lq].add.na+=P[tks[i]].na;addIN(qs[lq].notes,'tablet',tks[i]);tcs[i]--;break;}}
+    // One of the carried tablets an hour of each kind, chosen by what is in it. By
+    // name, the default sodium tablet was packed and never taken.
+    const take=pick=>{for(let i=0;i<2;i++){const p=P[tks[i]];if(tcs[i]>0&&p&&pick(p)){qs[lq].add.na+=p.na;qs[lq].add.caf+=p.caf;addIN(qs[lq].notes,'tablet',tks[i]);tcs[i]--;return;}}};
+    take(p=>p.na>0&&!p.caf);
     const doCaf=cafOpts?shouldPlaceCaf(cafOpts.strategy,cafOpts.leg,cafOpts.hourInLeg,cafOpts.totalLegHours):true;
-    if(doCaf){for(let i=0;i<2;i++){if(tcs[i]>0&&/^caf/.test(tks[i])){qs[lq].add.caf+=P[tks[i]].caf;addIN(qs[lq].notes,'tablet',tks[i]);tcs[i]--;break;}}}
+    if(doCaf)take(p=>p.caf>0);
   }
   function hrCons(qs){let h=zero();qs.forEach(q=>{h=add(h,q.add);});return h;}
   function aidTimes(legDur,freqMin){const t=[];if(freqMin<=0)return t;let m=freqMin;while(m<legDur){t.push(m);m+=freqMin;}return t;}

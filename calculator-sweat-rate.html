@@ -207,32 +207,35 @@
             <div>
               <label>Weight before test</label>
               <div class="combined">
-                <input type="text" id="weightBeforeTest" value="80" oninput="performCalculation()" />
+                <input type="text" id="weightBeforeTest" placeholder="e.g. 80" oninput="performCalculation()" />
                 <span class="unit unit-mass">kg</span>
               </div>
             </div>
             <div>
               <label>Weight after test</label>
               <div class="combined">
-                <input type="text" id="weightAfterTest" value="74" oninput="performCalculation()" />
+                <input type="text" id="weightAfterTest" placeholder="e.g. 78.5" oninput="performCalculation()" />
                 <span class="unit unit-mass">kg</span>
               </div>
             </div>
             <div>
               <label>Duration of workout</label>
               <div class="combined">
-                <input type="text" id="duratationWorkout" value="2" oninput="performCalculation()" />
+                <input type="text" id="duratationWorkout" placeholder="e.g. 1:30 or 1.5" oninput="performCalculation()" />
                 <span class="unit">hours</span>
               </div>
+              <div id="durationRead" aria-live="polite" style="min-height: 1.3em; font-size: 13px; color: var(--ys-muted);"></div>
             </div>
             <div>
               <label>Fluid intake during</label>
               <div class="combined">
-                <input type="text" id="qtField" value="2" oninput="performCalculation()" />
+                <input type="text" id="qtField" placeholder="0 for nothing" oninput="performCalculation()" />
                 <span class="unit unit-liquid">liters</span>
               </div>
             </div>
           </div>
+
+          <p id="sweatNote" role="status" style="min-height: 1.5em; margin: 10px 0; text-align: center;"></p>
 
           <div class="results-grid">
             <div class="result-tile featured">
@@ -496,73 +499,105 @@
   <script>
     let system = "metric";
 
-    function setUnitLabels(mass, liquid) {
-      document.querySelectorAll('.unit-mass').forEach(el => el.textContent = mass);
-      document.querySelectorAll('.unit-liquid').forEach(el => el.textContent = liquid);
-      document.querySelectorAll('.unit-liquid-text').forEach(el => el.textContent = liquid === 'liters' ? 'L' : 'oz');
-    }
+        // What was typed, or NaN. An empty box is no number: as 0 kg it gave 40 litres an hour.
+        function numberOf(id) {
+          const typed = document.getElementById(id).value.trim();
+          return /^\d*[.,]?\d*\s*[a-z]*$/i.test(typed) ? parseFloat(typed.replace(",", ".")) : NaN;
+        }
 
-    function changeSystem(sys) {
-      if (sys === system) return;
+        // Hours, or NaN: "1.5", "1:30", "1h30" and "90 min" are the same. parseFloat read
+        // "1:30" as 1 hour, and the drinking plan came out half as high again.
+        function hoursOf(typed) {
+          const t = typed.trim().toLowerCase().replace(",", ".");
+          let m = /^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?$/.exec(t);
+          if (m) return +m[1] + m[2] / 60 + (m[3] || 0) / 3600;
+          m = /^(\d+) ?h(?:rs?|ours?)? ?([0-5]?\d) ?(?:m|min|mins|minutes)?$/.exec(t);
+          if (m) return +m[1] + m[2] / 60;
+          m = /^(\d+(?:\.\d+)?) ?(?:m|min|mins|minutes)$/.exec(t);
+          if (m) return m[1] / 60;
+          m = /^(\d+\.?\d*|\.\d+) ?(?:h|hrs?|hours?)?$/.exec(t);
+          return m ? +m[1] : NaN;
+        }
 
-      const wBefore = parseFloat(document.getElementById('weightBeforeTest').value) || 0;
-      const qt      = parseFloat(document.getElementById('qtField').value) || 0;
-      const wAfter  = parseFloat(document.getElementById('weightAfterTest').value) || 0;
+        function inWords(hours) {
+          const minutes = Math.round(hours * 60);
+          return [Math.floor(minutes / 60) ? Math.floor(minutes / 60) + " h" : "", minutes % 60 ? (minutes % 60) + " min" : ""].join(" ").trim();
+        }
 
-      document.getElementById('metric-btn').classList.toggle('active');
-      document.getElementById('imperial-btn').classList.toggle('active');
+        function setUnitLabels(mass, liquid) {
+          document.querySelectorAll('.unit-mass').forEach(el => el.textContent = mass);
+          document.querySelectorAll('.unit-liquid').forEach(el => el.textContent = liquid);
+          document.querySelectorAll('.unit-liquid-text').forEach(el => el.textContent = liquid === 'liters' ? 'L' : 'oz');
+        }
 
-      if (sys === 'metric') {
-        setUnitLabels('kg', 'liters');
-        document.getElementById('weightBeforeTest').value = (wBefore / 2.205).toFixed(1);
-        document.getElementById('qtField').value          = (qt / 33.814).toFixed(2);
-        document.getElementById('weightAfterTest').value  = (wAfter / 2.205).toFixed(1);
-      } else {
-        setUnitLabels('lb', 'oz');
-        document.getElementById('weightBeforeTest').value = (wBefore * 2.205).toFixed(1);
-        document.getElementById('qtField').value          = (qt * 33.814).toFixed(0);
-        document.getElementById('weightAfterTest').value  = (wAfter * 2.205).toFixed(1);
-      }
+        function changeSystem(sys) {
+          if (sys === system) return;
 
-      system = sys;
-      performCalculation();
-    }
+          document.getElementById('metric-btn').classList.toggle('active');
+          document.getElementById('imperial-btn').classList.toggle('active');
 
-    function performCalculation() {
-      let wBefore  = parseFloat(document.getElementById('weightBeforeTest').value) || 0;
-      let duration = parseFloat(document.getElementById('duratationWorkout').value) || 1;
-      let qt       = parseFloat(document.getElementById('qtField').value) || 0;
-      let wAfter   = parseFloat(document.getElementById('weightAfterTest').value) || 0;
+          const metric = sys === 'metric';
+          setUnitLabels(metric ? 'kg' : 'lb', metric ? 'liters' : 'oz');
+          [['weightBeforeTest', 2.205, 1], ['weightAfterTest', 2.205, 1], ['qtField', 33.814, metric ? 2 : 1]].forEach(([id, factor, digits]) => {
+            const typed = numberOf(id);
+            if (!isNaN(typed)) document.getElementById(id).value = (metric ? typed / factor : typed * factor).toFixed(digits);
+          });
 
-      if (system === 'imperial') {
-        wBefore /= 2.205;
-        wAfter  /= 2.205;
-        qt      /= 33.814;
-      }
+          system = sys;
+          performCalculation();
+        }
 
-      const fluidLossL = (wBefore - wAfter + qt) / duration;
-      document.getElementById('fluidloss').textContent = fluidLossL.toFixed(2);
+        function performCalculation() {
+          const box = (id) => document.getElementById(id);
+          const show = (id, text) => { box(id).textContent = text; };
+          const typed = box('duratationWorkout').value, hours = hoursOf(typed);
+          const empty = ['weightBeforeTest', 'duratationWorkout', 'qtField', 'weightAfterTest']
+            .some((id) => box(id).value.trim() === '');
+          let wBefore = numberOf('weightBeforeTest'), qt = numberOf('qtField'), wAfter = numberOf('weightAfterTest');
+          if (system === 'imperial') {
+            wBefore /= 2.205;
+            wAfter  /= 2.205;
+            qt      /= 33.814;
+          }
+          const fluidLossL = (wBefore - wAfter + qt) / hours;
 
-      document.getElementById('low').textContent  = (600  * fluidLossL).toFixed(0) + ' mg';
-      document.getElementById('avg').textContent  = (800  * fluidLossL).toFixed(0) + ' mg';
-      document.getElementById('high').textContent = (1200 * fluidLossL).toFixed(0) + ' mg';
+          const readable = hours > 0 && hours < 10;
+          show('durationRead', readable ? '= ' + inWords(hours) : '');
+          let why = '';
+          if (empty) {
+            why = 'Fill in all four boxes. Type 0 if you drank nothing.';
+          } else if (hours >= 10) {
+            why = 'That is ' + typed.trim() + ' hours. Type an hour and a half as 1:30, 1.5 or 90 min.';
+          } else if (!readable) {
+            why = 'The duration is not clear. Type an hour and a half as 1:30, 1.5 or 90 min.';
+          } else if (!(wBefore > 0 && wAfter > 0 && qt >= 0)) {
+            why = 'Type the weights and what you drank as numbers.';
+          } else if (fluidLossL <= 0) {
+            why = 'These numbers give no sweat: the weight went up by more than you drank. Check the weights and what you drank.';
+          } else if (fluidLossL > 4) {
+            why = 'More than 4 liters of sweat an hour is hardly possible. Check the weights, the units and the duration.';
+          }
+          if (why) {
+            show('sweatNote', why);
+            ['fluidloss', 'low', 'avg', 'high', 'sweatRateMessage', 'bwLoss'].forEach((id) => show(id, '–'));
+            return;
+          }
+          show('sweatNote', wAfter > wBefore
+            ? 'You were heavier after the test than before, so you drank more than you lost. Check the weights.' : '');
 
-      const rateMsg = fluidLossL < 1   ? 'Low'
-                    : fluidLossL < 1.5 ? 'Moderate'
-                    : fluidLossL < 2.5 ? 'High'
-                    : 'Very high';
-      document.getElementById('sweatRateMessage').textContent = rateMsg;
+          // In the unit of the boxes: litres stood here with "oz" behind them.
+          show('fluidloss', system === 'imperial' ? (fluidLossL * 33.814).toFixed(1) : fluidLossL.toFixed(2));
+          show('low', (600 * fluidLossL).toFixed(0) + ' mg');
+          show('avg', (800 * fluidLossL).toFixed(0) + ' mg');
+          show('high', (1200 * fluidLossL).toFixed(0) + ' mg');
+          show('sweatRateMessage', fluidLossL < 1 ? 'Low' : fluidLossL < 1.5 ? 'Moderate' : fluidLossL < 2.5 ? 'High' : 'Very high');
 
-      const bwLossPct = wBefore > 0 ? ((wBefore - wAfter) / wBefore) * 100 : 0;
-      const bwClass   = bwLossPct < 1 ? 'Minimal'
-                      : bwLossPct < 3 ? 'Normal'
-                      : bwLossPct < 4 ? 'High'
-                      : bwLossPct < 5 ? 'Very high'
-                      : 'Extreme';
-      document.getElementById('bwLoss').textContent = bwLossPct.toFixed(1) + '% (' + bwClass + ')';
-    }
+          const bwLossPct = ((wBefore - wAfter) / wBefore) * 100;
+          const bwClass = bwLossPct < 1 ? 'Minimal' : bwLossPct < 3 ? 'Normal' : bwLossPct < 4 ? 'High' : bwLossPct < 5 ? 'Very high' : 'Extreme';
+          show('bwLoss', bwLossPct < 0 ? 'None, weight went up' : bwLossPct.toFixed(1) + '% (' + bwClass + ')');
+        }
 
-    performCalculation();
+        performCalculation();
   </script>
 
 </body>

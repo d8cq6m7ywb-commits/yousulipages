@@ -369,6 +369,15 @@
               </div>
               <div class="field-help">MTB tyre labelled in inches, e.g. 2.1? Type it as is — anything under 5 is read as inches. For handcycles, this is each rear wheel.</div>
             </div>
+            <div>
+              <label>Rim / tire system</label>
+              <select id="rimType">
+                <option value="tubed" selected>Tubed</option>
+                <option value="tubelessHooks">Tubeless with hooks</option>
+                <option value="tubelessHookless">Tubeless hookless (TSS)</option>
+              </select>
+              <div class="field-help">A hookless rim has a pressure limit. It is written on the rim or in its manual.</div>
+            </div>
           </div>
 
           <!-- ============ ADVANCED FIELDS ============ -->
@@ -408,15 +417,6 @@
                   <option value="road" selected>Road</option>
                   <option value="mixed">Mixed surfaces</option>
                   <option value="trail">Trail / loose</option>
-                </select>
-              </div>
-
-              <div>
-                <label>Rim / tire system</label>
-                <select id="rimType">
-                  <option value="tubed" selected>Tubed</option>
-                  <option value="tubelessHooks">Tubeless with hooks</option>
-                  <option value="tubelessHookless">Tubeless hookless (TSS), ETRTO caps</option>
                 </select>
               </div>
 
@@ -825,9 +825,11 @@
         const totalKg = rider + stoker + bike;
         const terrain = isAdv ? $('terrain').value : 'road';
         const frontFrac = isAdv ? (parseFloat(slider.value) / 100) : 0.44;
-        const rimType = isAdv ? $('rimType').value : 'tubed';
+        // In both modes: Quick took "tubed" whatever the rim, and a hookless tyre
+        // came out over its limit.
+        const rimType = $('rimType').value, hookless = rimType === 'tubelessHookless';
         const wetActive = isAdv && $('roadCondition').value === 'wet';
-        const wetPct = wetActive ? ((parseFloat($('wetPct').value) || 7) / 100) : 0;
+        const wetPct = wetActive ? parseFloat($('wetPct').value) / 100 : 0;  // the slider at 0 took off 7 %
 
         let baseF = 0, baseR = 0, baseR_each = 0;
         // Whether the hookless ceiling actually bound, so the warning can fire.
@@ -844,9 +846,9 @@
           baseR = basePsiForWheel(rKg, rW, terrain);
         }
 
-        if (isAdv) {
+        {
           let nF = 0, nR = 0;
-          if (rimType === 'tubed')            { nF =  2;   nR =  2; }
+          if (rimType === 'tubed' && isAdv)   { nF =  2;   nR =  2; }
           if (rimType === 'tubelessHookless') { nF = -1;   nR = -1; }
           if (rimType === 'tubelessHooks')    { nF = -0.5; nR = -0.5; }
           if (posture === 'handcycle') { baseF += nF; baseR_each += nR; }
@@ -895,7 +897,7 @@
         // whether the soft cap already bound, so the warning is truthful: the
         // old check compared against the hard cap only and could never fire.
         let frontCapped = softCapF, rearCapped = softCapR;
-        if (isAdv && rimType === 'tubelessHookless') {
+        if (hookless) {
           const capF = capForWidth(fW);
           F = F.map(v => Math.min(v, capF));
           frontCapped = frontCapped || (F[1] === capF || F[2] === capF);
@@ -923,9 +925,16 @@
           const Kp = pumpTemp + 273.15;
           const Kr = rideTemp + 273.15;
           const toPump = ride => Math.max(0, (PrideA + ride) * (Kp / Kr) - PpumpA);
-          F = F.map(toPump).map(Math.round);
-          if (posture === 'handcycle') Reach = Reach.map(toPump).map(Math.round);
-          else                         R     = R.map(toPump).map(Math.round);
+          // The limit holds at the pump too: a tyre pumped warm for a cold ride came out over it.
+          const most = w => (hookless ? Math.floor(capForWidth(w)) : 120);
+          const pumped = (range, w) => range.map(toPump).map(x => Math.min(Math.round(x), most(w)));
+          F = pumped(F, fW);
+          if (posture === 'handcycle') Reach = pumped(Reach, rW);
+          else                         R     = pumped(R, rW);
+          if (hookless) {
+            frontCapped = frontCapped || F[2] === most(fW);
+            rearCapped = rearCapped || (posture === 'handcycle' ? Reach : R)[2] === most(rW);
+          }
           envNote = `Adjusted to pump at ${pumpAlt} m / ${pumpTemp} °C to hit targets at ride ${rideAlt} m / ${rideTemp} °C.`;
         }
 
@@ -951,7 +960,7 @@
         $('resultMeta').innerHTML = meta;
 
         const warnEl = $('warnBanner');
-        if (isAdv && rimType === 'tubelessHookless' && (frontCapped || rearCapped)) {
+        if (hookless && (frontCapped || rearCapped)) {
           warnEl.style.display = 'block';
           warnEl.innerHTML = '<strong>⚠ Hookless ETRTO cap reached.</strong> Use a wider tire if you require higher pressure. Always obey the lower of rim and tire maker limits.';
         } else {
