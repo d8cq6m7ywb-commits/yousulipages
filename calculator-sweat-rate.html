@@ -286,12 +286,12 @@
         <div class="ys-step">
           <div class="ys-step-num">02</div>
           <h3>Train at race-day intensity in race-day conditions</h3>
-          <p>Same heat, same effort, same gear. <strong>Pre-weigh the bottles, post-weigh, measure exactly how much went in.</strong> 1 mL = 1 g for water-based drinks, just weigh.</p>
+          <p>Same heat, same effort, same gear. <strong>Pre-weigh the bottles, post-weigh, measure exactly how much went in.</strong> 1 mL = 1 g for water-based drinks, just weigh. Water you pour over yourself does not count as a drink.</p>
         </div>
         <div class="ys-step">
           <div class="ys-step-num">03</div>
           <h3>Weigh out, again nude, again towel-dried</h3>
-          <p>Right after stopping, before a shower, before a meal. Subtract bathroom breaks from duration if any (or just don&rsquo;t go).</p>
+          <p>Right after stopping, before a shower, before a meal. Count the time from weigh-in to weigh-out, warm-up included. If you went to the bathroom in between, the sweat rate reads too high. Repeat the test.</p>
         </div>
       </div>
 
@@ -304,7 +304,7 @@
     <div class="ys-container">
       <div class="ys-cta-card" style="display: block;">
         <div class="ys-meta" style="color: var(--wf-coral);">Are you a high-sodium sweater?</div>
-        <h2 style="margin-top: 4px;">Six signs you lose more salt than the population average.</h2>
+        <h2 style="margin-top: 4px;">Five signs you lose more salt than the population average.</h2>
         <p>The 600 / 800 / 1200 mg/L numbers in the calculator bracket the realistic range, but where you sit on that range is genetic and can shift with heat acclimation. If multiple of these apply, anchor your race-day plan to the <strong>high</strong> column, not the average.</p>
         <ul class="ys-card-bullets" style="margin-top: 12px;">
           <li><strong>Visible salt residue</strong> on clothing, helmet straps, or skin after a hot session</li>
@@ -312,7 +312,6 @@
           <li><strong>Sweat that stings the eyes</strong> noticeably more than other people&rsquo;s</li>
           <li><strong>Strong salt cravings</strong> after long efforts, pretzels, broth, pickles, olives</li>
           <li><strong>Recurrent muscle cramps</strong> mid- or post-workout, especially in heat</li>
-          <li><strong>Dizziness, low BP</strong> in heavy work; or feeling wrecked by hot races vs. cool ones</li>
         </ul>
       </div>
     </div>
@@ -328,10 +327,15 @@
       </div>
 
       <div class="ys-grid">
+        <div class="ys-card featured">
+          <div class="ys-meta" style="color: var(--wf-coral);">Below 0%</div>
+          <h3>Weight gain</h3>
+          <p>You drank more than you lost. Check the scale first. If the numbers are right, drink less next time. Drinking too much can dilute the sodium in your blood (hyponatremia), which can kill, and a salty drink does not protect you. Headache, vomiting, confusion or swelling after heavy drinking: get medical help now.</p>
+        </div>
         <div class="ys-card">
           <div class="ys-meta">0&ndash;1%</div>
           <h3>Minimal</h3>
-          <p>Within normal noise. Slight performance impairment possible; bloating if you over-drank.</p>
+          <p>Within normal noise. Little or no effect on performance.</p>
         </div>
         <div class="ys-card">
           <div class="ys-meta">1&ndash;3%</div>
@@ -351,7 +355,7 @@
         <div class="ys-card featured">
           <div class="ys-meta" style="color: var(--wf-coral);">&gt; 5%</div>
           <h3>Extreme</h3>
-          <p>Significant performance and decision-making impairment. Real heat-illness risk, heat stroke, rhabdo. Stop, cool down, rehydrate slowly with sodium.</p>
+          <p>Significant performance and decision-making impairment. Stop, cool down, and replace fluid and sodium over the next hours. This number does not diagnose heat stroke. Confusion, stumbling or collapse is an emergency at any percentage: call 911 or your local number, and cool the person with cold water until help arrives.</p>
         </div>
       </div>
     </div>
@@ -375,12 +379,12 @@
         <div class="ys-step">
           <div class="ys-step-num">02</div>
           <h3>During exercise</h3>
-          <p>Frequent small sips with sodium, promotes gastric emptying and helps carb absorption. Match intake to your measured sweat rate; don&rsquo;t force-drink past 1 L/h unless your number says you need it.</p>
+          <p>Frequent small sips with sodium, promotes gastric emptying and helps carb absorption. Your sweat rate is a ceiling, not a target. Drink an amount you have tested in training, and never so much that you finish heavier than you started.</p>
         </div>
         <div class="ys-step">
           <div class="ys-step-num">03</div>
           <h3>Post-exercise (within 3 h)</h3>
-          <p>Replace ~<strong>150% of fluid lost</strong> with sodium-containing drink (300&ndash;700 mg/L). Stimulates thirst, promotes retention, recovers electrolyte balance for the next session.</p>
+          <p>Replace about <strong>100&ndash;120% of the weight you lost</strong>, with normal food and drink, over the next hours. Food brings most of the sodium. Up to 150% is only for when you have to go again the same day. What you drank during the session is already counted in the scale.</p>
         </div>
       </div>
 
@@ -395,7 +399,7 @@
         <div class="ys-meta" style="color: var(--wf-coral);">Coach note &middot; safety</div>
         <h2 style="margin-top: 4px;">Three populations should not race-day-test this number.</h2>
         <ul class="ys-card-bullets" style="margin-top: 8px;">
-          <li><strong>Older athletes</strong>, thirst response weakens with age. Don&rsquo;t rely on it; drink to a schedule.</li>
+          <li><strong>Older athletes</strong>, thirst response weakens with age. Don&rsquo;t rely on it alone; drink to a schedule you have tested on the scale.</li>
           <li><strong>Athletes at altitude</strong> (~2 500 m+, non-acclimatized), respiratory water loss adds on top of sweat loss.</li>
           <li><strong>Athletes with HBP, kidney conditions, pregnancy, or breastfeeding</strong>, consult a sports dietitian or your doctor before changing sodium load.</li>
         </ul>
@@ -583,7 +587,7 @@
             return;
           }
           show('sweatNote', wAfter > wBefore
-            ? 'You were heavier after the test than before, so you drank more than you lost. Check the weights.' : '');
+            ? 'You were heavier after the test than before, so you drank more than you lost. Check the weights. If they are right, drink less next time: too much fluid can be dangerous.' : '');
 
           // In the unit of the boxes: litres stood here with "oz" behind them.
           show('fluidloss', system === 'imperial' ? (fluidLossL * 33.814).toFixed(1) : fluidLossL.toFixed(2));
