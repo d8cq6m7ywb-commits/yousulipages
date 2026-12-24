@@ -74,7 +74,17 @@ function readCommonInputs() {
 }
 
 // ---------- SINGLE-POINT CDA CALCULATOR ----------
-function switchUnit() { calculateResult(); }
+function switchUnit() { noResult(); }
+
+/** No number on the page: it opened with the CdA of its example boxes, and a
+ *  ride without a usable second left that number standing as its result. */
+function noResult() {
+  const blank = { cda: "\u2014", speed: "\u2014", slopeGrade: "\u2014", rhoUsed: "-", pressureUsed: "-" };
+  Object.keys(blank).forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = blank[id];
+  });
+}
 
 function showWarning(msg) {
   const w = document.getElementById("warn");
@@ -194,7 +204,7 @@ function resetValues() {
   document.getElementById("ss").value = 0;
 
   clearWarning();
-  calculateResult();
+  noResult();
 }
 
 // ---------- SHARED ENVIRONMENT FOR FIT ANALYZER ----------
@@ -256,6 +266,7 @@ function handleFitFileSelect(evt) {
   if (summaryEl) summaryEl.textContent = "";
   if (statsBody) statsBody.innerHTML = "";
   if (statsTable) statsTable.style.display = "none";
+  noResult();
 
   if (!file) {
     statusEl.textContent = "";
@@ -802,6 +813,7 @@ function runFitAnalysis() {
     statusEl.textContent = "No FIT file parsed yet.";
     return;
   }
+  noResult();
 
   const mode   = document.getElementById("analysisMode").value;
   const env    = getEnvParamsForSamples();

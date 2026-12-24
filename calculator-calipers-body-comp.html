@@ -692,6 +692,9 @@
         if (!Number.isFinite(age) || age <= 0) return showError('Enter a valid age.');
         if ([s1, s2, s3].some(v => !Number.isFinite(v) || v <= 0)) return showError('Enter all skinfold values in millimetres.');
         if (m === 'dw' && (!Number.isFinite(s4) || s4 <= 0)) return showError('DW needs all 4 skinfolds.');
+        if ([s1, s2, s3].concat(m === 'dw' ? s4 : []).some(v => v < 2 || v > 80)) {
+          return showError('Every skinfold must be between 2 and 80 mm. In centimetres, 1.2 is 12 mm.');
+        }
 
         let bd, sexForBand;
         if (m === 'jp-men') {

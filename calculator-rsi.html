@@ -542,8 +542,9 @@
       function calc() {
         clearMsgs();
 
-        const tC = parseFloat(tCEl.value);
-        const tF = parseFloat(tFEl.value);
+        // Contact mats show milliseconds: 180 and 550 gave an RSI of 2060.
+        const typed = [tCEl, tFEl].map(el => parseFloat(el.value));
+        const [tC, tF] = typed.map(t => (t >= 20 ? t / 1000 : t));
 
         if (!(tC > 0) || !(tF > 0)) {
           showError('Enter positive values for contact and flight time.');
@@ -551,7 +552,14 @@
           return;
         }
 
-        const hints = [];
+        if (tC < 0.05 || tC > 1 || tF < 0.1 || tF > 1.2 || (G * tF * tF) / 8 / tC > 5) {
+          showError('These times can not be right. Contact is about 0.08 to 0.40 seconds, flight about 0.25 to 0.90.');
+          render(NaN, NaN);
+          return;
+        }
+
+        const hints = typed.some(t => t >= 20)
+          ? ['Read as milliseconds: contact ' + tC.toFixed(3) + ' s, flight ' + tF.toFixed(3) + ' s.'] : [];
         if (tC < 0.06 || tC > 0.40) hints.push('Ground contact looks unusual (expected ~0.08–0.25 s for drop jumps).');
         if (tF < 0.20 || tF > 0.90) hints.push('Flight time looks unusual (often ~0.25–0.70 s for DJs).');
         if (hints.length) showWarn(hints.join(' '));
@@ -569,8 +577,7 @@
         const [name, sub] = band(rsi);
         bandEl.textContent = name ? `${name}, ${sub}` : ' ';
 
-        const tCnow = parseFloat(tCEl.value);
-        sscEl.textContent = (Number.isFinite(tCnow) && tCnow < 0.25) ? '✓ Yes' : '—';
+        sscEl.textContent = h / rsi < 0.25 ? '✓ Yes' : '—';
       }
 
       function reset() {

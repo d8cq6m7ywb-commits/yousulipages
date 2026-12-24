@@ -637,6 +637,7 @@
 
         // Convert weight to kg internally
         if (unit === 'imperial') weight = weight / 2.20462;
+        if (weight < 25 || weight > 250) return showError('Check the weight and the unit: 25 to 250 kg, or 55 to 550 lb.');
 
         let rmr = NaN, ffm = NaN;
 
@@ -652,6 +653,8 @@
           if (!Number.isFinite(height) || height <= 0) return showError('Enter a valid height.');
           if (!Number.isFinite(age) || age <= 0)       return showError('Enter a valid age.');
           if (unit === 'imperial') height = height * 2.54; // in → cm
+          if (height < 100 || height > 230) return showError('Check the height and the unit: 100 to 230 cm, or 40 to 90 inches.');
+          if (age < 10 || age > 100) return showError('Enter the age in years, from 10 to 100.');
 
           if (m === 'mifflin-men')   rmr = 10 * weight + 6.25 * height - 5 * age + 5;
           if (m === 'mifflin-women') rmr = 10 * weight + 6.25 * height - 5 * age - 161;
