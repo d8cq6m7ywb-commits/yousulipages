@@ -1264,17 +1264,30 @@
      the run stations stood on top of the flasks and nothing looked at the sum: 48 kg
      got 4.8 L on a run with a target of 0.7 L, under a green bar (audit CT-99, 24 Dec
      2026). On a rough average the most is 60 % of it. Null without a sweat rate. */
-  function drinkCheck(race,ath,given){
-    if(noSweatRate().length)return null;
+  function drinkLimit(race,ath){
     const share=ath.drinkMost||{},most={bike:ath.sweatBike*race.bikeMin/60*1000*(share.bike??1),run:ath.sweatRun*race.runMin/60*1000*(share.run??1)};
     most.all=most.bike+most.run+race.swimMin/60*400;
+    return most;
+  }
+  /* The cups to take at the stations of the run. All of them can be more than the person
+     sweats, and a printed plan has to be safe as it stands. So the plan leaves cups out,
+     evenly over the run: whole cups, and the same share of each drink. */
+  function cupsToTake(run,stops,allowed){
+    const sum=list=>list.reduce((a,b)=>a+b,0),ml=sum(run.cups.map((c,i)=>c*(P[run.drinks[i]]?.fluid||0)))*stops;
+    const share=ml>allowed+150?Math.max(0,allowed)/ml:1,left=run.cups.map(()=>0);
+    const at=Array.from({length:stops},()=>run.cups.map((c,i)=>{if(share===1)return c;left[i]+=c*share;const n=Math.floor(left[i]+1e-9);left[i]-=n;return n;}));
+    return{at,all:sum(run.cups)*stops,taken:sum(at.map(sum)),stops};
+  }
+  function drinkCheck(race,ath,given){
+    if(noSweatRate().length)return null;
+    const share=ath.drinkMost||{},most=drinkLimit(race,ath);
     const over=given.all-most.all,room=Math.max(150,0.05*most.all);
     return{given,most,average:Object.keys(share).length>0,legs:['bike','run'].filter(s=>given[s]-most[s]>room),
       level:over>Math.min(1000,(ath.weight||50)*20)?'red':over>room?'yellow':''};
   }
   function drinkWarning(c){
     const ml=n=>`${fmt(Math.round(n/10)*10)} ml`,legs=c.legs.length?c.legs:['bike','run'].filter(s=>c.given[s]>0);
-    const less={run:`The run gives ${ml(c.given.run)}: take fewer cups at its stations, or pass some of them.`,bike:`The bike gives ${ml(c.given.bike)}: drink less from the bottles there.`};
+    const less={run:`The run gives ${ml(c.given.run)}: take less before the run or from the flasks.`,bike:`The bike gives ${ml(c.given.bike)}: drink less from the bottles there.`};
     const fix=legs.map(s=>less[s]).join(' ');
     if(!c.level)return c.legs.length?`<strong>More to drink on the ${c.legs.join(' and the ')} than ${c.average?'a plan from an average should give':'you sweat there'}.</strong> Over the whole race it stays below. ${fix}`:'';
     return c.average?`<strong>Too much to drink for a plan from an average: ${ml(c.given.all)}, and ${ml(c.most.all)} is the most.</strong> You may sweat less than the average. Drinking more than you sweat is dangerous in a long race. ${fix}`
@@ -1396,6 +1409,8 @@
   }
   function renderWarnings(t,ath,drunk,given){
     const w=sweatWarnings(),unsure=given?noSweatRate().filter(s=>given[s]>0):[];
+    if(given&&given.cups.taken<given.cups.all){const {taken:n,all}=given.cups,run=sweatState('run');
+      w.unshift({cls:'warning-yellow',msg:`<strong>Take ${n||'none'} of the ${all} cups at the run stations.</strong> All ${all} are more than ${run==='average'?'a plan from an average should give':run==='none'||run==='wrong'?'a careful amount for your body size':'you sweat'}, so the hour plan leaves the others out.${n?' It shows when to take a cup.':''}`});}
     if(drunk&&drinkWarning(drunk))w.unshift({cls:drunk.level==='red'?'warning-red':'warning-yellow',msg:drinkWarning(drunk)});
     if(unsure.length){
       const hour=s=>given[s]/(given[s+'Min']/60),ten=n=>fmt(Math.round(n/10)*10),lot=unsure.filter(s=>hour(s)>1.15*carefulMl(s));
@@ -1604,6 +1619,7 @@
   }
 
   /* ── MAIN BUILD SCHEDULE ──────────────────────────────────────── */
+  let cups=null;
   function buildSchedule(){
     const tb=$('schedule').querySelector('tbody');tb.innerHTML='';
     const ath=getAthlete(),race=getRace(),hyd=getHydration(),trans=getTrans();
@@ -1663,7 +1679,7 @@
       for(let q=0;q<4&&q*15<hm2;q++){
         const qS=bikeStart+mib+q*15,qM=Math.min(15,hm2-q*15);
         const abs=mib+q*15;const qE=abs+qM;
-        if(bikeAidT.some(at=>at>=abs&&at<qE))addBikeStation();
+        bikeAidT.filter(at=>at>=abs&&at<qE).forEach(addBikeStation);
         const notes=mkNotes();let a2=sipBottles(bBots,noRate.includes('bike')?qM*evenly(bBots,bikeMin-abs):hfT*(qM/hm2),notes);
         a2=add(a2,sipBottles(stationBots,carefulMl('bike')*qM/60-a2.fluid,notes));
         qs.push({qS,qM,add:a2,notes});
@@ -1688,20 +1704,24 @@
     // RUN
     let runRem=runMin,mir=0,runTot=zero();
     const runAidT=stations.run.enabled?aidTimes(runMin,stations.run.freqMin):[];
-    const cupsMl=[0,1,2].reduce((s,i)=>s+stations.run.cups[i]*(P[stations.run.drinks[i]]?.fluid||0),0);
+    const before=t2Add.fluid,most=drinkLimit(race,ath);
+    cups=cupsToTake(stations.run,runAidT.length,noRate.includes('run')?carefulMl('run')*runMin/60-rFlasks.reduce((s,b)=>s+b.ml,0)-before
+      :Math.min(most.run-before,noRate.length?Infinity:most.all-swimTot.fluid-bikeLegTot.fluid-before));
+    const cupsMl=stop=>cups.at[stop].reduce((s,n,i)=>s+n*(P[stations.run.drinks[i]]?.fluid||0),0);
+    const stopsIn=(from,to)=>runAidT.map((at,i)=>i).filter(i=>runAidT[i]>=from&&runAidT[i]<to);
     let runHourIdx=0;
 
     while(runRem>0){
       const hm2=Math.min(60,runRem);const hfT=runMLhr*(hm2/60),hcT=choRunHr*(hm2/60),hnT=runNaHr*(hm2/60);
       // The flasks fill what the cups of this hour leave open.
-      const flaskMl=Math.max(0,hfT-cupsMl*runAidT.filter(at=>at>=mir&&at<mir+hm2).length);
+      const flaskMl=Math.max(0,hfT-stopsIn(mir,mir+hm2).reduce((s,i)=>s+cupsMl(i),0));
       const qs=[];
       for(let q=0;q<4&&q*15<hm2;q++){
         const qS=runStart+mir+q*15,qM=Math.min(15,hm2-q*15);
         const abs=mir+q*15;const qE=abs+qM;
         const notes=mkNotes();const a2=sipBottles(rFlasks,noRate.includes('run')?qM*evenly(rFlasks,runMin-abs):flaskMl*(qM/hm2),notes);
-        if(runAidT.some(at=>at>=abs&&at<qE)){
-          for(let s=0;s<3;s++){const k=stations.run.drinks[s],cups=stations.run.cups[s];if(cups>0){const p=P[k];for(let c=0;c<cups;c++){a2.cho+=p.cho;a2.kcal+=p.kcal;a2.na+=p.na;a2.k+=p.k;a2.caf+=p.caf;a2.fluid+=p.fluid;addDN(notes,k,p.fluid);}}}
+        for(const stop of stopsIn(abs,qE)){
+          for(let s=0;s<3;s++){const k=stations.run.drinks[s],n=cups.at[stop][s];if(n>0){const p=P[k];for(let c=0;c<n;c++){a2.cho+=p.cho;a2.kcal+=p.kcal;a2.na+=p.na;a2.k+=p.k;a2.caf+=p.caf;a2.fluid+=p.fluid;addDN(notes,k,p.fluid);}}}
         }
         qs.push({qS,qM,add:a2,notes});
       }
@@ -1720,7 +1740,7 @@
 
     const raceAct=add(swimTot, add(bikeLegTot, runLegTot));
     // The weight at the finish goes by what the plan gives, not by its targets.
-    const given={bike:bikeLegTot.fluid,run:runLegTot.fluid,all:raceAct.fluid,bikeMin,runMin};
+    const given={bike:bikeLegTot.fluid,run:runLegTot.fluid,all:raceAct.fluid,bikeMin,runMin,cups};
     const drunk=drinkCheck(race,ath,given);
     t.bwLossKg=t.totalSweatL-raceAct.fluid/1000;t.bwLossPct=ath.weight>0?t.bwLossKg/ath.weight*100:0;
     renderSummary(t,race);renderWarnings(t,ath,drunk,given);
@@ -2087,7 +2107,7 @@
               <div style="color:#666; font-size:10px;">${runFreq}</div>
               <div style="margin-top:2px;">${
                 stations.run.enabled
-                  ? (runItems.length ? `<strong>Take per stop:</strong><br>${runItems.join('<br>')}` : '<em style="color:#888;">no cups configured</em>')
+                  ? (runItems.length ? `<strong>${cups && cups.taken < cups.all ? `Take ${cups.taken || 'none'} of the ${cups.all} cups${cups.taken ? ', when the plan says so' : ''}. On offer per stop:` : 'Take per stop:'}</strong><br>${runItems.join('<br>')}` : '<em style="color:#888;">no cups configured</em>')
                   : '<em style="color:#888;">skipping aid stations</em>'
               }</div>
             </div>
