@@ -42,6 +42,33 @@ const METRICS = [
 // 1. FIT PARSING
 // ═══════════════════════════════════════════════════════════════
 
+/** Some devices start with a date of years ago, until they have found the time.
+ *  Those records belong to no minute of the ride: the page searched years of
+ *  seconds for them, and stood still or stopped (calculators audit CT-126). */
+function withoutStrays(parsed) {
+  const ts = parsed && parsed.timestamps;
+  if (!Array.isArray(ts)) return parsed;
+  const sorted = ts.filter((t) => t != null).sort((a, b) => a - b), middle = sorted[Math.floor(sorted.length / 2)];
+  const keep = ts.map((t) => t == null || Math.abs(t - middle) <= 3 * 86400);
+  if (keep.every(Boolean)) return parsed;
+  const out = { ...parsed };
+  for (const key of Object.keys(out)) {
+    if (Array.isArray(out[key]) && out[key].length === ts.length) out[key] = out[key].filter((_, i) => keep[i]);
+  }
+  return out;
+}
+
+/** A pause is a gap clearly longer than the usual one. Every step over 5 seconds
+ *  counted, so a device that saves every 10 seconds had 270 of them (CT-128). */
+function realPauses(parsed) {
+  if (!parsed || !Array.isArray(parsed.timestamps)) return parsed;
+  const ts = parsed.timestamps.filter((t) => t != null), longest = Math.max(5, 2 * usualStep(ts)), pauses = [];
+  for (let i = 1; i < ts.length; i++) {
+    if (ts[i] - ts[i - 1] > longest) pauses.push({ startTime: ts[i - 1], endTime: ts[i], gapSec: ts[i] - ts[i - 1] });
+  }
+  return { ...parsed, pauses };
+}
+
 async function parseFitFile(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -52,7 +79,7 @@ async function parseFitFile(file) {
           return;
         }
         Promise.resolve(window.FitEntry.parseFitToTimeSeries(e.target.result))
-          .then(resolve).catch(reject);
+          .then(withoutStrays).then(realPauses).then(resolve).catch(reject);
       } catch (err) { reject(err); }
     };
     reader.onerror = reject;
@@ -228,6 +255,44 @@ function likelyShifts(ref, tsRef, startA, endA, values, startB) {
 function sharedSignal(a, b) {
   const has = (d, k) => Array.isArray(d[k]) && d[k].some(v => v != null && v > 0);
   return ["power", "heartRate", "cadence"].find(k => has(a, k) && has(b, k));
+}
+
+/** How well two devices follow each other in one measure when the clock of the
+ *  second is `shift` seconds ahead. Null: they say nothing about it. */
+function followsAt(x, y, tsX, tsY, shift) {
+  if (!Array.isArray(x) || !Array.isArray(y)) return null;
+  const at = new Map();
+  tsY.forEach((t, i) => { if (t != null && y[i] != null) at.set(Math.round(t), y[i]); });
+  const pairs = [];
+  tsX.forEach((t, i) => { const v = t == null ? null : at.get(Math.round(t) + shift); if (x[i] != null && v != null) pairs.push([x[i], v]); });
+  if (pairs.length < 60) return null;
+  const mean = (k) => pairs.reduce((sum, p) => sum + p[k], 0) / pairs.length, mx = mean(0), my = mean(1);
+  let xx = 0, yy = 0, xy = 0;
+  for (const [a, b] of pairs) { xx += (a - mx) ** 2; yy += (b - my) ** 2; xy += (a - mx) * (b - my); }
+  const steady = (sum, m) => sum / pairs.length <= 1e-6 * m * m;
+  return steady(xx, mx) || steady(yy, my) ? null : xy / Math.sqrt(xx * yy);
+}
+
+/** How many seconds the clock of file b is ahead of that of file a. The same
+ *  trainer session on two days has the same power. When none of the other
+ *  measures goes along with a far shift, it is another ride (CT-127). */
+function deviceShift(a, b) {
+  const key = sharedSignal(a, b);
+  const shift = key ? clockShift(a[key], b[key], a.timestamps, b.timestamps, 120) : 0;
+  if (Math.abs(shift) <= 120) return shift;
+  const others = ['heartRate', 'cadence', 'speed', 'altitude'].filter((k) => k !== key)
+    .map((k) => followsAt(a[k], b[k], a.timestamps, b.timestamps, shift)).filter((r) => r !== null);
+  return others.length && others.every((r) => r < 0.5) ? 0 : shift;
+}
+
+/** A time zone explains up to 14 hours. Clocks further apart are more often two
+ *  rides than one, so the page asks first. */
+const FAR_APART = 14 * 3600;
+function clockText(seconds) {
+  const s = Math.round(Math.abs(seconds)), min = Math.round(s / 60);
+  if (s >= 2 * 86400) return `${Math.round(s / 86400)} days`;
+  if (min >= 60) return `${Math.floor(min / 60)} h ${min % 60} min`;
+  return s >= 120 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`;
 }
 
 function alignTimeSeries(dataA, dataB, dataC, dtSec, offsetB, offsetC) {
@@ -982,7 +1047,7 @@ function updateDeviceSources() {
     if (p.sport) html += `<span class="device-tag">${p.sport}${p.subSport ? ` / ${p.subSport}` : ""}</span>`;
     html += `<span class="device-tag">${p.totalRecords} records</span>`;
     html += `<span class="device-tag">${p.isSmartRecording ? "smart" : "1s"} recording</span>`;
-    if (p.pauses.length > 0) html += `<span class="device-tag">${p.pauses.length} pauses</span>`;
+    if (p.pauses.length > 0) html += `<span class="device-tag">${p.pauses.length} pause${p.pauses.length === 1 ? "" : "s"}</span>`;
     if (p.timestamps.length > 1) {
       const dur = p.timestamps[p.timestamps.length - 1] - p.timestamps[0];
       html += `<span class="device-tag">${formatElapsed(dur)}</span>`;
@@ -1055,6 +1120,9 @@ function renderSummary(data) {
     <thead><tr><th>Metric</th><th>Comparison</th><th>Mean Diff</th><th>Mean Diff %</th><th>MAE</th><th>RMSE</th><th>Correlation</th><th>Drift/min</th><th>Samples</th></tr></thead><tbody>`;
 
   const diagnosisItems = [];
+  for (const dev of ["B", "C"]) {
+    if (data[dev].power !== null && Math.abs(manualOffsets[dev]) > FAR_APART) diagnosisItems.push({ label: "Same ride?", device: deviceLabels[dev], pattern: [{ type: "correlation", severity: "high", desc: `Their clocks are ${clockText(manualOffsets[dev])} apart. If these are two different rides, the numbers below say nothing about a sensor.` }] });
+  }
   // A clock that is off makes a good sensor look bad: no verdict then (CT-124).
   const lost = {};
   for (const dev of ["B", "C"]) {
@@ -1175,11 +1243,10 @@ function autoAlignFiles() {
   if (!refData) return;
 
   for (const key of ["B", "C"]) {
-    const other = parsedFiles[key], signal = other && sharedSignal(refData, other);
+    const other = parsedFiles[key];
     if (!other) continue;
     // A clock that is ahead goes back.
-    manualOffsets[key] = signal
-      ? -clockShift(refData[signal], other[signal], refData.timestamps, other.timestamps, 120) || 0 : 0;
+    manualOffsets[key] = -deviceShift(refData, other) || 0;
   }
 
   const sliderB = document.getElementById("offsetB");
@@ -1220,7 +1287,7 @@ function runAnalysis() {
       const overlapSec = aligned.times.length;
       const pauseCount = aligned.pauses ? aligned.pauses.length : 0;
       let info = `Overlap: ${formatElapsed(overlapSec)} | ${aligned.times.length} data points`;
-      if (pauseCount > 0) info += ` | ${pauseCount} pauses detected`;
+      if (pauseCount > 0) info += ` | ${pauseCount} pause${pauseCount === 1 ? "" : "s"} detected`;
       alignInfo.textContent = info;
     }
 
