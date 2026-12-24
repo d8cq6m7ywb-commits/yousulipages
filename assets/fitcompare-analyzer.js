@@ -109,78 +109,40 @@ function getSpeedLabel() { return speedMode === "pace" ? "Pace" : "Speed"; }
 // 4. TIME ALIGNMENT
 // ═══════════════════════════════════════════════════════════════
 
-function estimateOffsetByCrossCorrelation(baseTs, baseSeries, otherTs, otherSeries, maxLagSec) {
-  const bValid = baseTs.filter(t => t != null);
-  const oValid = otherTs.filter(t => t != null);
-  if (!bValid.length || !oValid.length) return 0;
-
-  const bStart = bValid[0];
-  const oStart = oValid[0];
-
-  // Use linear interpolation for smart recording compatibility
-  function toGrid(ts, series, start, duration) {
-    const out = new Float64Array(duration).fill(0);
-    let idx = 0;
-    for (let s = 0; s < duration; s++) {
-      const target = start + s;
-      // Advance idx to bracket the target
-      while (idx + 1 < ts.length && ts[idx + 1] < target) idx++;
-
-      if (ts[idx] == null) continue;
-      const v0 = series[idx];
-      if (v0 == null) continue;
-
-      // Check if we can interpolate
-      if (idx + 1 < ts.length && ts[idx + 1] != null && series[idx + 1] != null) {
-        const t0 = ts[idx], t1 = ts[idx + 1];
-        const gap = t1 - t0;
-        // Only interpolate within reasonable gaps (< 10s, skip pauses)
-        if (gap > 0 && gap < 10 && target >= t0 && target <= t1) {
-          const frac = (target - t0) / gap;
-          out[s] = v0 + frac * (series[idx + 1] - v0);
-          continue;
-        }
-      }
-      // Fall back to nearest-neighbor with tolerance
-      if (Math.abs(ts[idx] - target) <= 3) {
-        out[s] = v0;
-      }
+/** How many seconds the clock of `other` is ahead of the clock of `ref`.
+ *
+ *  Both are laid side by side by their clock times first. The shift was taken
+ *  from the first second of each file, and with the wrong sign: a device that
+ *  was started 20 seconds later was moved by 40, and a good sensor looked bad
+ *  (calculators audit CT-111, 24 December 2026). Another shift counts only when
+ *  it at least halves what the two disagree on. */
+function clockShift(ref, other, tsRef, tsOther, maxShiftSec) {
+  if (!ref || !other) return 0;
+  const bySecond = new Map();
+  tsOther.forEach((t, i) => { if (t != null && other[i] != null) bySecond.set(Math.round(t), other[i]); });
+  const agree = (shift) => {
+    let n = 0, a = 0, b = 0, aa = 0, bb = 0, ab = 0;
+    for (let i = 0; i < ref.length; i++) {
+      const x = ref[i], y = x == null || tsRef[i] == null ? undefined : bySecond.get(Math.round(tsRef[i]) + shift);
+      if (y === undefined) continue;
+      n++; a += x; b += y; aa += x * x; bb += y * y; ab += x * y;
     }
-    return out;
+    const spread = Math.sqrt((n * aa - a * a) * (n * bb - b * b));
+    return n >= 60 && spread > 0 ? (n * ab - a * b) / spread : null;
+  };
+  const now = agree(0);
+  let best = now ?? -1, shift = 0;
+  for (let s = -maxShiftSec; s <= maxShiftSec; s++) {
+    const r = agree(s);
+    if (r !== null && r > best) { best = r; shift = s; }
   }
+  return best > 0.5 && (now === null || 1 - best < (1 - now) / 2) ? shift : 0;
+}
 
-  const bDur = Math.min(3600, Math.ceil(bValid[bValid.length - 1] - bStart));
-  const oDur = Math.min(3600, Math.ceil(oValid[oValid.length - 1] - oStart));
-  if (bDur < 30 || oDur < 30) return 0;
-
-  const bGrid = toGrid(baseTs, baseSeries, bStart, bDur);
-  const oGrid = toGrid(otherTs, otherSeries, oStart, oDur);
-
-  // Mean-center
-  const bMean = bGrid.reduce((a, b) => a + b, 0) / bGrid.length;
-  const oMean = oGrid.reduce((a, b) => a + b, 0) / oGrid.length;
-  for (let i = 0; i < bGrid.length; i++) bGrid[i] -= bMean;
-  for (let i = 0; i < oGrid.length; i++) oGrid[i] -= oMean;
-
-  let bestCorr = -Infinity;
-  let bestLag = 0;
-  const minLen = Math.min(bGrid.length, oGrid.length);
-
-  for (let lag = -maxLagSec; lag <= maxLagSec; lag++) {
-    let sum = 0, count = 0;
-    for (let i = 0; i < minLen; i++) {
-      const j = i + lag;
-      if (j < 0 || j >= oGrid.length) continue;
-      sum += bGrid[i] * oGrid[j];
-      count++;
-    }
-    if (count > 0 && sum > bestCorr) {
-      bestCorr = sum;
-      bestLag = lag;
-    }
-  }
-
-  return (bStart - oStart) + bestLag;
+/** The first measure that both devices have: power says most about the time. */
+function sharedSignal(a, b) {
+  const has = (d, k) => Array.isArray(d[k]) && d[k].some(v => v != null && v > 0);
+  return ["power", "heartRate", "cadence"].find(k => has(a, k) && has(b, k));
 }
 
 function alignTimeSeries(dataA, dataB, dataC, dtSec, offsetB, offsetC) {
@@ -1117,34 +1079,12 @@ function autoAlignFiles() {
   const refData = parsedFiles.A;
   if (!refData) return;
 
-  let refSeries = null, refKey = null;
-  for (const key of ["power", "heartRate", "cadence"]) {
-    if (Array.isArray(refData[key]) && refData[key].some(v => v != null && v > 0)) {
-      refSeries = refData[key];
-      refKey = key;
-      break;
-    }
-  }
-  if (!refSeries) return;
-
-  if (parsedFiles.B) {
-    const otherSeries = parsedFiles.B[refKey];
-    if (Array.isArray(otherSeries) && otherSeries.some(v => v != null && v > 0)) {
-      manualOffsets.B = Math.round(estimateOffsetByCrossCorrelation(
-        refData.timestamps, refSeries,
-        parsedFiles.B.timestamps, otherSeries, 120
-      ));
-    }
-  }
-
-  if (parsedFiles.C) {
-    const otherSeries = parsedFiles.C[refKey];
-    if (Array.isArray(otherSeries) && otherSeries.some(v => v != null && v > 0)) {
-      manualOffsets.C = Math.round(estimateOffsetByCrossCorrelation(
-        refData.timestamps, refSeries,
-        parsedFiles.C.timestamps, otherSeries, 120
-      ));
-    }
+  for (const key of ["B", "C"]) {
+    const other = parsedFiles[key], signal = other && sharedSignal(refData, other);
+    if (!other) continue;
+    // A clock that is ahead goes back.
+    manualOffsets[key] = signal
+      ? -clockShift(refData[signal], other[signal], refData.timestamps, other.timestamps, 120) || 0 : 0;
   }
 
   const sliderB = document.getElementById("offsetB");
@@ -1253,7 +1193,7 @@ function resetTool() {
 // 19. WIRE UP UI
 // ═══════════════════════════════════════════════════════════════
 
-document.addEventListener("DOMContentLoaded", () => {
+function startPage() {
   const analyzeBtn = document.getElementById("analyzeBtn");
   const resetBtn = document.getElementById("resetBtn");
   const autoAlignBtn = document.getElementById("autoAlignBtn");
@@ -1383,4 +1323,9 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   updateOffsetDisplay();
-});
+}
+
+// A script that comes after the page has loaded gets no DOMContentLoaded: on
+// new.yousuli.co this page did nothing (calculators audit CT-110).
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startPage);
+else startPage();
