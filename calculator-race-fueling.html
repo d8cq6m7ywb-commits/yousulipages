@@ -1525,9 +1525,9 @@
     else{bc='60+ g CHO (consider 80–120 g)';loadG=`${Math.round(w*10)}–${Math.round(w*12)} g/day`;}
     const morningG=`${Math.round(w*1)}–${Math.round(w*4)} g CHO`;
     function cm(d){if(tot<=2)return d===1?'1 high-carb meal':'—';if(tot<=4)return d===1?'2 high-carb meals':'—';if(tot<=8)return(d<=2)?'2 high-carb meals':'—';return'2 high-carb meals';}
-    const na='24 oz (~710 ml) with 1,000–1,500 mg sodium';
+    const na='24 oz (~710 ml) with 1,000–1,500 mg sodium, if you are thirsty. Do not force it';
     const rows=[
-      {w:'Three days before',d:`${cm(3)}. Carb load: <strong>${loadG}</strong> (${fmt(w*8,0)}–${fmt(w*10,0)} g total). Increase fluid &amp; electrolytes.`},
+      {w:'Three days before',d:`${cm(3)}. Carb load: <strong>${loadG}</strong> (${fmt(w*8,0)}–${fmt(w*10,0)} g total). Drink when you are thirsty.`},
       {w:'Two days before',d:`${cm(2)}. Continue carb loading at <strong>${loadG}</strong>.`},
       {w:'Day before',d:`${cm(1)}. Evening: ${na}.`},
       {w:'Morning of race (~2–3 h)',d:`<strong>${morningG}</strong> (${bc}); plus ${na}.`}
