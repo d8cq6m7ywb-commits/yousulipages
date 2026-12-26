@@ -1302,7 +1302,7 @@
     if(lossKg<0)return -lossKg>1||-pct>2?'#ef4444':-lossKg>0.2?'#eab308':'#22c55e';
     return pct<2?'#22c55e':pct<3.5?'#eab308':'#ef4444';
   }
-  function weightUnknown(){return noSweatRate().length?'without a sweat rate':sweatIs('average').length?'from a rough average':'';}
+  function weightUnknown(){return noSweatRate().length?'without a sweat rate':sweatIs('average').length?'from a rough average':sweatIs('example').length?'from an example rate':'';}
   function sweatRate(sport){return['none','wrong'].includes(sweatState(sport))?0:+$(sport==='bike'?'sweatBike':'sweatRun').value;}
   function getAthlete(){return{weight:+$('weight').value||0,height:+$('height').value||0,sweatBike:sweatRate('bike'),sweatRun:sweatRate('run'),drinkMost:Object.fromEntries(sweatIs('average').map(sport=>[sport,SWEAT_AVERAGE.drink])),sweatNa:+$('sweatNa').value||0};}
   function getRace(){

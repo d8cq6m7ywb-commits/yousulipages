@@ -552,7 +552,13 @@
           return;
         }
 
-        if (tC < 0.05 || tC > 1 || tF < 0.1 || tF > 1.2 || (G * tF * tF) / 8 / tC > 5) {
+        const index = (G * tF * tF) / 8 / tC;
+        if (index > 5 && tC >= 0.05 && tF <= 1.2) {
+          showError('Together these times give an index of ' + index.toFixed(1) + '. Nobody jumps that high from so short a contact. Check both times.');
+          render(NaN, NaN);
+          return;
+        }
+        if (tC < 0.05 || tC > 1 || tF < 0.1 || tF > 1.2) {
           showError('These times can not be right. Contact is about 0.08 to 0.40 seconds, flight about 0.25 to 0.90.');
           render(NaN, NaN);
           return;

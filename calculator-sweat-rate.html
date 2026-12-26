@@ -574,6 +574,8 @@
             why = 'That is ' + typed.trim() + ' hours. Type an hour and a half as 1:30, 1.5 or 90 min.';
           } else if (!readable) {
             why = 'The duration is not clear. Type an hour and a half as 1:30, 1.5 or 90 min.';
+          } else if (hours < 1 / 6) {
+            why = 'That is ' + (hours * 60 < 1.5 ? '1 minute' : Math.round(hours * 60) + ' minutes') + ', too short for a sweat test. Type an hour and a half as 1:30, 1.5 or 90 min.';
           } else if (!(wBefore > 0 && wAfter > 0 && qt >= 0)) {
             why = 'Type the weights and what you drank as numbers.';
           } else if (fluidLossL <= 0) {
