@@ -466,7 +466,7 @@
               <div class="section-title">Athlete &amp; environment</div>
               <div class="row-2col">
                 <div><label>Height (cm)</label><input id="height" type="number" value="178" step="1"></div>
-                <div><label>Weight (kg)</label><input id="weight" type="number" value="72" step="0.1"></div>
+                <div><label>Weight (kg)</label><input id="weight" type="number" step="0.1" placeholder="your weight"></div>
               </div>
               <label>Conditions</label>
               <select id="conditions">
@@ -1252,6 +1252,18 @@
      average has a drinking target of 60 % of it at most, and says nothing about the body weight at
      the finish: "drink more" would be advice from a guess. */
   const SWEAT_AVERAGE={mlPerKg:15,sd:6.8,drink:0.6,minKg:30,maxKg:200};
+  /* The page opened with 72 kg. Somebody of 48 kg who left it there could get two litres
+     more than they sweat. So no weight, no plan (as on Grepiac, 26 Dec 2026). */
+  function weightMissing(){
+    const kg=+$('weight').value;
+    return kg>=SWEAT_AVERAGE.minKg&&kg<=SWEAT_AVERAGE.maxKg?'':`Type the weight first, from ${SWEAT_AVERAGE.minKg} to ${SWEAT_AVERAGE.maxKg} kg. It decides how much this plan may give to drink.`;
+  }
+  function noPlan(why){
+    $('schedule').querySelector('tbody').innerHTML='';
+    ['summary','prerace','cheatSheet','scorecard','inventory'].forEach(id=>{$(id).innerHTML='';});
+    ['scorecardCard','glycogenCard','timelineCard','cheatSheetCard'].forEach(id=>{$(id).style.display='none';});
+    $('warnings').innerHTML=`<div class="warning warning-yellow">${why}</div>`;
+  }
   function averageSweat(sport,mlPerKg=SWEAT_AVERAGE.mlPerKg){
     const kg=+$('weight').value,mult=CONDITIONS[$('conditions').value][sport+'Mult'];
     return kg>=SWEAT_AVERAGE.minKg&&kg<=SWEAT_AVERAGE.maxKg?(kg*mlPerKg*mult/1000).toFixed(1):'';
@@ -1515,7 +1527,7 @@
 
   function renderPrerace(){
     const pe=$('prerace');if(!pe)return;
-    const w=+$('weight').value||72;
+    const w=+$('weight').value;
     const sm=+$('swimMin').value||0,bm=+$('bikeMin').value||0,rm=+$('runMin').value||0;
     const tot=(sm+bm+rm+(+$('t1Time').value||0)+(+$('t2Time').value||0))/60||4;
     let bc,loadG;
@@ -1628,6 +1640,7 @@
   /* ── MAIN BUILD SCHEDULE ──────────────────────────────────────── */
   let cups=null;
   function buildSchedule(){
+    if(weightMissing()){hasBuilt=true;noPlan(weightMissing());return;}      // builds as soon as it is there
     const tb=$('schedule').querySelector('tbody');tb.innerHTML='';
     const ath=getAthlete(),race=getRace(),hyd=getHydration(),trans=getTrans();
     const stations=getStations(race),carry=getCarry(),autoTabs=$('autoUseTabs').checked;
@@ -1961,7 +1974,7 @@
   function setDefaults(){
     const k=$('raceDistance').value;const d=DIST_DEF[k];
     $('swimMin').value=d.swim;$('bikeMin').value=d.bike;$('runMin').value=d.run;$('bikeW').value=d.w;
-    $('startGlycogen').value=Math.round((+$('weight').value||72)*7);
+    $('startGlycogen').value=Math.round(+$('weight').value*7)||'';
     const cd=CARRY_DEF[k];
     $('bikeCarryDrink1Cnt').value=cd.bd1;$('bikeCarryDrink2Cnt').value=cd.bd2;$('bikeCarryDrink3Cnt').value=cd.bd3;
     $('bikeCarryGels').value=cd.bg;$('bikeCarryTabACnt').value=cd.bta;$('bikeCarryTabBCnt').value=cd.btb;
@@ -1970,6 +1983,7 @@
     updateLive();
   }
   function exportCSV(){
+    if(weightMissing()){alert(weightMissing());return;}
     const hdr=['Time','Segment','CHO (g)','kcal','Fluid (ml)','Sodium (mg)','Potassium (mg)','Caffeine (mg)','Products / notes'];
     const rows=[hdr];
     Array.from($('schedule').querySelector('tbody').querySelectorAll('tr')).forEach(tr=>{
@@ -1981,6 +1995,7 @@
     const a=document.createElement('a');a.href=url;a.download='triathlon-fueling-schedule.csv';a.click();URL.revokeObjectURL(url);
   }
   function printCheat(){
+    if(weightMissing()){alert(weightMissing());return;}
     const card = $('cheatSheetCard');
     const cheat = $('cheatSheet');
     if(!cheat || !cheat.children.length){
@@ -2281,6 +2296,7 @@
   }
 
   function updateLive(){
+    if(weightMissing()){noPlan(weightMissing());renderPace(getRace());debouncedBuild();return;}
     const ath=getAthlete(),race=getRace(),hyd=getHydration();
     const t=computeTargets(race,ath,hyd);
     renderSummary(t,race);renderWarnings(t,ath);renderPrerace();renderPace(race);
@@ -2295,7 +2311,7 @@
 
   // Without a test: a rough average for the body size, which follows the weight.
   $('sweatAverage').addEventListener('click',()=>{
-    if(!averageSweat('bike')){$('sweatSource').textContent=`Type your weight first, from ${SWEAT_AVERAGE.minKg} to ${SWEAT_AVERAGE.maxKg} kg.`;return;}
+    if(!averageSweat('bike')){$('sweatSource').textContent=weightMissing();return;}
     fillAverage(averageFor());updateLive();if(window.sayWhereFrom)sayWhereFrom();
   });
   document.addEventListener('input',e=>{
@@ -2333,7 +2349,7 @@
   $('deleteBtn').addEventListener('click',deletePlan);
 
   $('weight').addEventListener('change',function(){
-    $('startGlycogen').value=Math.round((+this.value||72)*7);
+    $('startGlycogen').value=Math.round(+this.value*7)||'';
   });
 
   document.querySelectorAll('.fuel-plan-host fieldset input, .fuel-plan-host fieldset select').forEach(el=>{
