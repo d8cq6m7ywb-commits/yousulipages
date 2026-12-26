@@ -374,7 +374,7 @@
         <div class="ys-step">
           <div class="ys-step-num">01</div>
           <h3>Pre-exercise (1&ndash;2 h before)</h3>
-          <p>500&ndash;750 mL of a sodium-containing drink with <strong>300&ndash;700 mg sodium per liter</strong>. Gives the body time to absorb fluid + salt before the session loads up the gut.</p>
+          <p>500&ndash;750 mL of a sodium-containing drink with <strong>300&ndash;700 mg sodium per liter</strong>. Drink it only if you are thirsty. Gives the body time to absorb fluid + salt before the session loads up the gut.</p>
         </div>
         <div class="ys-step">
           <div class="ys-step-num">02</div>
@@ -589,7 +589,9 @@
             return;
           }
           show('sweatNote', wAfter > wBefore
-            ? 'You were heavier after the test than before, so you drank more than you lost. Check the weights. If they are right, drink less next time: too much fluid can be dangerous.' : '');
+            ? 'You were heavier after the test than before, so you drank more than you lost. Check the weights. If they are right, drink less next time: too much fluid can be dangerous.'
+        : system !== 'imperial' && wBefore > 130
+          ? 'You typed ' + wBefore + ' kg. If that is in pounds, choose the units above. The sweat rate here is then more than twice as high as yours.' : '');
 
           // In the unit of the boxes: litres stood here with "oz" behind them.
           show('fluidloss', system === 'imperial' ? (fluidLossL * 33.814).toFixed(1) : fluidLossL.toFixed(2));
