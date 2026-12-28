@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>VO₂ → Swim time · Yousuli calculators</title>
-  <meta name="description" content="Predict swim times from VO₂max and cost-of-transport. Includes pool/open-water/wetsuit modifiers, drafting, chop and sighting factors, VO₂ kinetics for short swims, and Cr calibration from a known time." />
+  <meta name="description" content="Predict swim times from VO₂max and cost-of-transport. Includes pool/open-water/wetsuit modifiers, drafting, chop and sighting factors, and Cr calibration from a known time." />
 
   <link rel="icon" type="image/png" href="assets/yousuli-mountain.png" />
   <link rel="stylesheet" href="assets/yousuli.css" />
@@ -90,7 +90,7 @@
       <span class="wf-eyebrow">Calculator &middot; Swim</span>
       <h1 style="font-size: clamp(2rem, 4.6vw, 3.4rem);">VO₂ → Swim time.</h1>
       <div class="wf-subhead">Time &middot; pace per 100 m/yd &middot; pool/OW/wetsuit modifiers</div>
-      <p class="lede" style="max-width: 660px;">Predict swim times from VO<sub>2</sub>max + Cost of Transport. Includes environment modifiers (pool 25 yd / 25 m / 50 m, open water fresh / salt, wetsuit), drafting, chop, sighting, and VO<sub>2</sub> kinetics for short swims (≤ 400 m). Calibration mode back-solves Cr from a known race time.</p>
+      <p class="lede" style="max-width: 660px;">Predict swim times from VO<sub>2</sub>max + Cost of Transport. Includes environment modifiers (pool 25 yd / 25 m / 50 m, open water fresh / salt, wetsuit), drafting, chop, and sighting. For swims of 5 minutes or longer. Calibration mode back-solves Cr from a known race time.</p>
       <div class="ys-btn-row" style="margin-top: 6px;">
         <a class="ys-btn ys-btn-coral" href="#tool">Use the calculator &darr;</a>
         <a class="ys-btn ys-btn-ghost" href="#how">How it&rsquo;s built</a>
@@ -192,15 +192,6 @@
               </select>
             </div>
             <div>
-              <label>VO<sub>2</sub> kinetics (≤ 400 m)</label>
-              <div class="checkbox-row"><input type="checkbox" id="kinetics" checked /><label for="kinetics">Apply kinetics adjustment</label></div>
-            </div>
-
-            <div>
-              <label>Tau (kinetics constant)</label>
-              <div class="row"><input type="number" id="tau" min="10" max="60" step="1" value="25" /><span class="unit">s</span></div>
-            </div>
-            <div>
               <label>Uncertainty band</label>
               <div class="checkbox-row"><input type="checkbox" id="showBand" /><label for="showBand">Show Cr ± 10%</label></div>
             </div>
@@ -249,6 +240,7 @@
             <div class="res-row"><span class="res-label">Effective Cr</span><span class="res-value" id="outCrEff">—</span></div>
             <div class="res-row"><span class="res-label">Speed</span><span class="res-value" id="outSpeed">—</span></div>
 
+            <div id="tooShort" role="status" style="display: none; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.12); font-size: 0.9rem; line-height: 1.5; color: rgba(255,255,255,0.85);">This page predicts swims of 5 minutes or longer. A shorter swim also uses energy that your body makes without oxygen, and VO<sub>2</sub>max does not show that part. For a short swim, use your own times.</div>
             <div class="band-block" id="bandBlock" style="display: none;">
               <div class="band-head">Uncertainty band (Cr ± 10%)</div>
               <div class="res-row"><span class="res-label">Faster (Cr − 10%)</span><span class="res-value" id="outBandFast">—</span></div>
@@ -267,7 +259,7 @@
       <div class="ys-grid">
         <div class="ys-step"><div class="ys-step-num">01</div><h3>Speed from VO<sub>2</sub></h3><p><code style="background: var(--ys-bg-soft); padding: 2px 8px; border-radius: 4px;">v (m/s) = (VO<sub>2</sub>/60) × fraction / Cr_eff</code></p><p style="margin-top: 8px;">Cr is liters O<sub>2</sub> per kg per meter, swim is 4–8× more expensive than running for the same metabolic rate.</p></div>
         <div class="ys-step"><div class="ys-step-num">02</div><h3>Effective Cr</h3><p><code style="background: var(--ys-bg-soft); padding: 2px 8px; border-radius: 4px;">Cr_eff = Cr × env × draft × chop × sight</code></p><p style="margin-top: 8px;">Wetsuit reduces Cr ≈ 8% (more buoyancy, less drag). Drafting in OW saves ~3–8%. Chop &amp; sighting cost time.</p></div>
-        <div class="ys-step"><div class="ys-step-num">03</div><h3>VO<sub>2</sub> kinetics for short swims</h3><p>For ≤ 400 m, the iterative on-kinetics adjustment uses <code>τ = 25 s</code> (default). Mean VO<sub>2</sub> over the effort is reduced by the slow ramp; matters most at 50–200 m.</p></div>
+        <div class="ys-step"><div class="ys-step-num">03</div><h3>Short swims</h3><p>There is no prediction under 5 minutes: a short swim also uses energy that the body makes without oxygen, and VO<sub>2</sub>max does not show it.</p></div>
       </div>
     </div>
   </section>
@@ -346,7 +338,7 @@
       function fmtMmSs(s) { const t = Math.round(s); const m = Math.floor(t / 60); const sec = (t % 60).toString().padStart(2, '0'); return m + ':' + sec; }
       function fmtHHMMSS(s) { const t = Math.round(s); const h = Math.floor(t / 3600); const m = Math.floor((t % 3600) / 60); const sec = (t % 60).toString().padStart(2, '0'); return (h > 0 ? h + ':' + m.toString().padStart(2, '0') + ':' + sec : m + ':' + sec); }
 
-      function meanFraction(fmax, Tsec, tau) { if (Tsec <= 0) return fmax; return fmax * (1 - (tau / Tsec) * (1 - Math.exp(-Tsec / tau))); }
+      const SHORTEST_S = 300;        // the shortest swim this page predicts
 
       function getDistance() { const sel = $('distance').value; if (sel === 'custom') return safeNum($('customDist').value); return parseInt(sel); }
       function onDistChange() {
@@ -357,27 +349,15 @@
       function onTierChange() { const t = $('crTier').value; if (TIER_CR[t]) $('cr').value = TIER_CR[t]; }
       function onCrEdit() { $('crTier').value = 'custom'; }
 
-      function compute(d, vo2, crBase, frac, envKey, draft, chop, sight, useKinetics, tau) {
+      function compute(d, vo2, crBase, frac, envKey, draft, chop, sight) {
         const envF = ENV_FACTORS[envKey] || 1.0;
         const crEff = crBase * envF * draft * chop * sight;
-        let v, T, fUse;
-        if (useKinetics && d <= 400) {
-          v = (vo2 / 60) * frac / crEff;
-          T = d / v;
-          for (let i = 0; i < 3; i++) {
-            fUse = meanFraction(frac, T, tau);
-            v = (vo2 / 60) * fUse / crEff;
-            T = d / v;
-          }
-        } else {
-          fUse = frac;
-          v = (vo2 / 60) * fUse / crEff;
-          T = d / v;
-        }
+        const v = (vo2 / 60) * frac / crEff;
+        const T = d / v;
         const pace100m = 100 / v;
         const pace100y = pace100m * 0.9144;
         const vo2AtPace = crEff * v * 60;
-        return { T, v, pace100m, pace100y, vo2AtPace, crEff, fUse };
+        return { T, v, pace100m, pace100y, vo2AtPace, crEff };
       }
 
       function calc() {
@@ -389,14 +369,22 @@
         const draft = safeNum($('draft').value);
         const chop = safeNum($('chop').value);
         const sight = safeNum($('sight').value);
-        const useKinetics = $('kinetics').checked;
-        const tau = safeNum($('tau').value);
         const showBand = $('showBand').checked;
         const mass = safeNum($('mass').value);
 
-        if ([d, vo2, crBase, frac, draft, chop, sight, tau, mass].some(v => !Number.isFinite(v) || v <= 0)) return;
+        if ([d, vo2, crBase, frac, draft, chop, sight, mass].some(v => !Number.isFinite(v) || v <= 0)) return;
 
-        const r = compute(d, vo2, crBase, frac, envKey, draft, chop, sight, useKinetics, tau);
+        const r = compute(d, vo2, crBase, frac, envKey, draft, chop, sight);
+
+        // Oxygen alone does not explain a shorter swim: 50 m came out at 2:03 per
+        // 100 m and 1,500 m at 1:27 (audit CT-33).
+        const short = r.T < SHORTEST_S;
+        $('tooShort').style.display = short ? 'block' : 'none';
+        if (short) {
+          ['outTime', 'outPace100m', 'outPace100y', 'outVo2Pace', 'outCrEff', 'outSpeed', 'outBandFast', 'outBandSlow'].forEach(id => { $(id).textContent = '—'; });
+          $('bandBlock').style.display = 'none';
+          return;
+        }
 
         $('outTime').textContent = fmtHHMMSS(r.T);
         $('outPace100m').textContent = fmtMmSs(r.pace100m);
@@ -407,8 +395,8 @@
 
         const bandBlock = $('bandBlock');
         if (showBand) {
-          const rFast = compute(d, vo2, crBase * 0.90, frac, envKey, draft, chop, sight, useKinetics, tau);
-          const rSlow = compute(d, vo2, crBase * 1.10, frac, envKey, draft, chop, sight, useKinetics, tau);
+          const rFast = compute(d, vo2, crBase * 0.90, frac, envKey, draft, chop, sight);
+          const rSlow = compute(d, vo2, crBase * 1.10, frac, envKey, draft, chop, sight);
           $('outBandFast').textContent = fmtHHMMSS(rFast.T) + ' (' + fmtMmSs(rFast.pace100m) + '/100 m)';
           $('outBandSlow').textContent = fmtHHMMSS(rSlow.T) + ' (' + fmtMmSs(rSlow.pace100m) + '/100 m)';
           bandBlock.style.display = 'block';
@@ -430,8 +418,7 @@
       }
 
       /* With the distance and the conditions of the known swim. It took those of
-         the race on screen, and no kinetics: 400 m in 6:00 came back as 6:25
-         (calculators audit CT-34). */
+         the race on screen (calculators audit CT-34). */
       function calibrate() {
         const calDist = safeNum($('calDist').value);
         const cm = safeNum($('calMin').value) || 0;
@@ -439,16 +426,17 @@
         const calT = cm * 60 + cs;
 
         const vo2 = safeNum($('vo2').value);
-        let frac = fractionFor(calDist);
-        if ($('kinetics').checked && calDist <= 400 && calT > 0) {
-          frac = meanFraction(frac, calT, safeNum($('tau').value));
-        }
+        const frac = fractionFor(calDist);
         const same = $('calEnv').value === 'same';
         const envKey = $(same ? 'env' : 'calEnv').value;
         const [draft, chop, sight] = ['draft', 'chop', 'sight'].map(id => (same ? safeNum($(id).value) : 1));
 
         if ([calDist, calT, vo2, frac, draft, chop, sight].some(v => !Number.isFinite(v) || v <= 0)) {
           $('calResult').textContent = 'enter valid values';
+          return;
+        }
+        if (calT < SHORTEST_S) {
+          $('calResult').textContent = 'use a swim of 5 minutes or longer';
           return;
         }
         const v = calDist / calT;
@@ -465,7 +453,7 @@
       $('distance').addEventListener('change', () => { onDistChange(); calc(); });
       $('crTier').addEventListener('change', () => { onTierChange(); calc(); });
       $('cr').addEventListener('input', () => { onCrEdit(); calc(); });
-      ['vo2','customDist','mass','fraction','env','draft','chop','sight','kinetics','tau','showBand'].forEach(id => {
+      ['vo2','customDist','mass','fraction','env','draft','chop','sight','showBand'].forEach(id => {
         $(id).addEventListener('input', calc);
         $(id).addEventListener('change', calc);
       });
