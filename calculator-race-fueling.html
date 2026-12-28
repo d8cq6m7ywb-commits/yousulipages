@@ -580,7 +580,7 @@
                   </select>
                 </div>
                 <div class="col-6">
-                  <label>Run fluid replacement <span class="tip" tabindex="0">&#9432;<span class="tip-text">Auto: allows up to 2% body weight loss, a widely accepted safe threshold. Manual: set your own replacement percentage.</span></span></label>
+                  <label>Run fluid replacement <span class="tip" tabindex="0">&#9432;<span class="tip-text">Auto: plans for up to 2% less body weight at the finish. This is a number to plan with. It is not a safety limit. Manual: set your own replacement percentage.</span></span></label>
                   <select id="runReplace">
                     <option value="auto" selected>Auto (allow ~2% BW loss)</option>
                     <option value="0.4">40%</option>
@@ -805,7 +805,7 @@
                   <li>Gels may be taken with water or sports drink; prefer water when possible.</li>
                   <li>Bike: liquids are sipped evenly from your carried bottles; aid-stations refill your bank.</li>
                   <li>Run: cups (150 ml) are consumed at the station; choose cups/station to match your needs.</li>
-                  <li>Recovery: within 30&ndash;60 min, aim ~60&ndash;90 g carbs + 15&ndash;25 g protein; drink about 100&ndash;120% of the weight you lost.</li>
+                  <li>Recovery: within 30&ndash;60 min, aim ~60&ndash;90 g carbs + 15&ndash;25 g protein. Drink when you are thirsty.</li>
                 </ul>
               </div>
             </div>
@@ -896,7 +896,7 @@
         <div>
           <div class="ys-meta" style="color: var(--wf-coral);">5. Schedule + scorecard</div>
           <h3 style="margin-top: 4px;">Hour-by-hour minute-by-minute plan</h3>
-          <p>15-minute granularity for the first hour, hourly summaries with target-vs-actual for CHO / fluid / sodium. Race scorecard at the bottom: how close you got to targets, projected body-weight loss (red &gt;3.5%), caffeine load (mg and mg/kg), and what&rsquo;s left in your bottles at the finish.</p>
+          <p>15-minute granularity for the first hour, hourly summaries with target-vs-actual for CHO / fluid / sodium. Race scorecard at the bottom: how close you got to targets, projected body-weight loss, caffeine load (mg and mg/kg), and what&rsquo;s left in your bottles at the finish.</p>
         </div>
         <div>
           <div class="ys-meta" style="color: var(--wf-coral);">6. Cheat sheet</div>
@@ -1312,8 +1312,10 @@
   }
   function weightColour(lossKg,pct){
     if(lossKg<0)return -lossKg>1||-pct>2?'#ef4444':-lossKg>0.2?'#eab308':'#22c55e';
-    return pct<2?'#22c55e':pct<3.5?'#eab308':'#ef4444';
-  }
+    return pct<2?'#22c55e':'#eab308';
+}
+// One rule for the message and the tile (EFSA, 2015).
+function cafLevel(mg,perKg){return mg>400||perKg>6?'red':mg>200||perKg>3?'yellow':'';}
   function weightUnknown(){return noSweatRate().length?'without a sweat rate':sweatIs('average').length?'from a rough average':sweatIs('example').length?'from an example rate':'';}
   function sweatRate(sport){return['none','wrong'].includes(sweatState(sport))?0:+$(sport==='bike'?'sweatBike':'sweatRun').value;}
   function getAthlete(){return{weight:+$('weight').value||0,height:+$('height').value||0,sweatBike:sweatRate('bike'),sweatRun:sweatRate('run'),drinkMost:Object.fromEntries(sweatIs('average').map(sport=>[sport,SWEAT_AVERAGE.drink])),sweatNa:+$('sweatNa').value||0};}
@@ -1454,11 +1456,9 @@
     if(!given||weightUnknown()){
       // Not known without a plan, or without every rate.
     } else if(t.bwLossKg < -1){
-      if(!drunk)w.push({cls:'warning-yellow',msg:`Projected fluid gain of ${fmt(Math.abs(t.bwLossKg),1)} kg (${fmt(Math.abs(t.bwLossPct),1)}% BW), intake exceeds sweat loss. Hyponatremia risk, especially with low-sodium fluids. Reduce fluid intake or shift toward higher-sodium products (PH 1000 / 1500, Mortal Mix, salt tabs).`});
-    } else if(t.bwLossPct>3.5){
-      w.push({cls:'warning-red',msg:`Projected BW loss ${fmt(t.bwLossPct,1)}% exceeds safe threshold (&gt;3.5%). Increase fluid intake or reduce sweat rate expectations.`});
+      if(!drunk)w.push({cls:'warning-yellow',msg:`Projected fluid gain of ${fmt(Math.abs(t.bwLossKg),1)} kg (${fmt(Math.abs(t.bwLossPct),1)}% BW), intake exceeds sweat loss. Risk of exercise-associated hyponatremia, especially with low-sodium fluids. Plan less fluid on the bike or fewer bottles. If you never measured your sweat rate, measure it.`});
     } else if(t.bwLossPct>2.5){
-      w.push({cls:'warning-yellow',msg:`Projected BW loss ${fmt(t.bwLossPct,1)}% is borderline. Target &lt;2% for optimal performance.`});
+      w.push({cls:'warning-yellow',msg:`This plan ends with ${fmt(t.bwLossPct,1)}% less body weight. ${t.bwLossPct>5?'That is unusually much, so one of the numbers is probably wrong. ':''}Check the times, the temperature and where your sweat rate comes from. Keep a sweat rate that you measured. Plan for an easier pace, shade and ice, and for a drink within reach. Drink when you are thirsty, and never force yourself.`});
     }
     $('warnings').innerHTML=w.map(x=>`<div class="warning ${x.cls}">${x.msg}</div>`).join('');
   }
@@ -1815,12 +1815,13 @@
     renderInventory(inv);
 
     const cafMgKg=ath.weight>0?raceAct.caf/ath.weight:0;
-    if(cafMgKg>6){
+    const cafRule="For healthy adults, the European Food Safety Authority sees no concern up to 200 mg (about 3 mg per kg) at once and 400 mg (about 6 mg per kg) in a day. In pregnancy it is 200 mg in a day. Under 18, ask a doctor first.";
+  if(cafLevel(raceAct.caf,cafMgKg)==='red'){
       const wDiv=$('warnings');
-      wDiv.innerHTML+=`<div class="warning warning-red">Total caffeine ${Math.round(raceAct.caf)} mg (${fmt(cafMgKg,1)} mg/kg) exceeds safe limit of 6 mg/kg. Risk of GI distress, anxiety, and cardiac issues.</div>`;
-    }else if(cafMgKg>3){
+      wDiv.innerHTML+=`<div class="warning warning-red">Total caffeine ${Math.round(raceAct.caf)} mg (${fmt(cafMgKg,1)} mg/kg). ${raceAct.caf>=1200?'This much caffeine can be dangerous. Take products out of the plan.':'This is a lot: it can upset the stomach, the sleep and the heart rhythm.'} ${cafRule}</div>`;
+    }else if(cafLevel(raceAct.caf,cafMgKg)){
       const wDiv=$('warnings');
-      wDiv.innerHTML+=`<div class="warning warning-yellow">Total caffeine ${Math.round(raceAct.caf)} mg (${fmt(cafMgKg,1)} mg/kg). Performance zone is 3–6 mg/kg. Monitor tolerance.</div>`;
+      wDiv.innerHTML+=`<div class="warning warning-yellow">Total caffeine ${Math.round(raceAct.caf)} mg (${fmt(cafMgKg,1)} mg/kg). ${cafRule}</div>`;
     }
 
     hasBuilt=true;
@@ -2217,7 +2218,7 @@
       return`<div class="sc-item"><div class="sc-label">${label}</div><div class="sc-val">${fmt(act,0)}${unit?(' '+unit):''}</div><div class="sc-sub">${fmt(act,0)} / ${fmt(tgt,0)} (${fmt(pct,0)}%)${tooMuch?', too much':''}</div><div class="sc-bar"><div class="sc-fill" style="width:${Math.min(100,pct)}%;background:${color}"></div></div></div>`;
     }
     const bwColor=weightColour(actBWL,actBWPct);
-    const cafColor=cafMgKg<3?'#22c55e':cafMgKg<6?'#eab308':'#ef4444';
+    const cafColor={red:'#ef4444',yellow:'#eab308'}[cafLevel(sc.cafTotal,cafMgKg)]||'#22c55e';
 
     let h=`<div class="sc-grid">`;
     h+=scItem('CHO',sc.choAct,sc.choTgt,'g');

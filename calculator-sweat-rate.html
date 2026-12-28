@@ -233,6 +233,13 @@
                 <span class="unit unit-liquid">liters</span>
               </div>
             </div>
+            <div>
+              <label for="urineField">Urine during the test, if any</label>
+              <div class="combined">
+                <input type="text" id="urineField" placeholder="empty if none" oninput="performCalculation()" />
+                <span class="unit unit-liquid">liters</span>
+              </div>
+            </div>
           </div>
 
           <p id="sweatNote" role="status" style="min-height: 1.5em; margin: 10px 0; text-align: center;"></p>
@@ -295,7 +302,7 @@
         </div>
       </div>
 
-      <p style="text-align: center; color: var(--ys-muted); margin-top: 22px; font-size: 0.92rem; max-width: 720px; margin-left: auto; margin-right: auto;">Run the test on at least <strong>2&ndash;3 different sessions</strong>, one cool, one hot, one race-pace. Sweat rate doubles between cool and hot conditions, so a single number won&rsquo;t cover race day if conditions change.</p>
+      <p style="text-align: center; color: var(--ys-muted); margin-top: 22px; font-size: 0.92rem; max-width: 720px; margin-left: auto; margin-right: auto;">Run the test on at least <strong>2&ndash;3 different sessions</strong>, one cool, one hot, one race-pace. Your sweat rate can be much higher in the heat than on a cool day, so a single number won&rsquo;t cover race day if conditions change.</p>
     </div>
   </section>
 
@@ -304,8 +311,8 @@
     <div class="ys-container">
       <div class="ys-cta-card" style="display: block;">
         <div class="ys-meta" style="color: var(--wf-coral);">Are you a high-sodium sweater?</div>
-        <h2 style="margin-top: 4px;">Five signs you lose more salt than the population average.</h2>
-        <p>The 600 / 800 / 1200 mg/L numbers in the calculator bracket the realistic range, but where you sit on that range is genetic and can shift with heat acclimation. If multiple of these apply, anchor your race-day plan to the <strong>high</strong> column, not the average.</p>
+        <h2 style="margin-top: 4px;">Five signs that you may lose a lot of salt.</h2>
+        <p>The 600 / 800 / 1200 mg/L numbers in the calculator bracket the realistic range, but where you sit on that range is genetic and can shift with heat acclimation. The signs below do not measure your sodium, and a cramp has many causes. A sweat test in a lab shows how much sodium you lose.</p>
         <ul class="ys-card-bullets" style="margin-top: 12px;">
           <li><strong>Visible salt residue</strong> on clothing, helmet straps, or skin after a hot session</li>
           <li><strong>Salty-tasting sweat</strong>, you can taste it on your lip without thinking about it</li>
@@ -384,7 +391,7 @@
         <div class="ys-step">
           <div class="ys-step-num">03</div>
           <h3>Post-exercise (within 3 h)</h3>
-          <p>Replace about <strong>100&ndash;120% of the weight you lost</strong>, with normal food and drink, over the next hours. Food brings most of the sodium. Up to 150% is only for when you have to go again the same day. What you drank during the session is already counted in the scale.</p>
+          <p>After most sessions, normal food and drink are enough. Drink when you are thirsty. Food brings most of the sodium. Only if you lost a lot of weight and have to go again in less than 4 hours: you can drink up to 150% of the weight you lost. Spread it over that time, and take it with food or with a drink that has sodium. Never force yourself. Stop if you feel full or sick. What you drank during the session is already counted in the scale.</p>
         </div>
       </div>
 
@@ -542,7 +549,7 @@
 
           const metric = sys === 'metric';
           setUnitLabels(metric ? 'kg' : 'lb', metric ? 'liters' : 'oz');
-          [['weightBeforeTest', 2.205, 1], ['weightAfterTest', 2.205, 1], ['qtField', 33.814, metric ? 2 : 1]].forEach(([id, factor, digits]) => {
+          [['weightBeforeTest', 2.205, 1], ['weightAfterTest', 2.205, 1], ['qtField', 33.814, metric ? 2 : 1], ['urineField', 33.814, metric ? 2 : 1]].forEach(([id, factor, digits]) => {
             const typed = numberOf(id);
             if (!isNaN(typed)) document.getElementById(id).value = (metric ? typed / factor : typed * factor).toFixed(digits);
           });
@@ -558,12 +565,15 @@
           const empty = ['weightBeforeTest', 'duratationWorkout', 'qtField', 'weightAfterTest']
             .some((id) => box(id).value.trim() === '');
           let wBefore = numberOf('weightBeforeTest'), qt = numberOf('qtField'), wAfter = numberOf('weightAfterTest');
+          // Urine is weight that was lost, and not sweat. An empty box is none.
+          let urine = box('urineField').value.trim() === '' ? 0 : numberOf('urineField');
           if (system === 'imperial') {
             wBefore /= 2.205;
             wAfter  /= 2.205;
-            qt      /= 33.814;
+            qt /= 33.814;
+            urine /= 33.814;
           }
-          const fluidLossL = (wBefore - wAfter + qt) / hours;
+          const fluidLossL = (wBefore - wAfter + qt - urine) / hours, lost = ((wBefore - wAfter) / wBefore) * 100;
 
           const readable = hours > 0 && hours < 10;
           show('durationRead', readable ? '= ' + inWords(hours) : '');
@@ -578,8 +588,12 @@
             why = 'That is ' + (hours * 60 < 1.5 ? '1 minute' : Math.round(hours * 60) + ' minutes') + ', too short for a sweat test. Type an hour and a half as 1:30, 1.5 or 90 min.';
           } else if (!(wBefore > 0 && wAfter > 0 && qt >= 0)) {
             why = 'Type the weights and what you drank as numbers.';
+          } else if (system !== 'imperial' && (urine > 5 || qt > 20)) {
+            why = (urine > 5 ? 'Type the urine in liters: 0.25 for 250' : 'Type what you drank in liters: 0.75 for 750') + ' ml.';
+          } else if (!(urine >= 0)) {
+            why = 'Type the urine as a number, or leave the box empty.';
           } else if (fluidLossL <= 0) {
-            why = 'These numbers give no sweat: the weight went up by more than you drank. Check the weights and what you drank.';
+            why = 'These numbers give no sweat. Check the weights, what you drank' + (urine ? ' and the urine.' : '.');
           } else if (fluidLossL > 4) {
             why = 'More than 4 liters of sweat an hour is hardly possible. Check the weights, the units and the duration.';
           }
@@ -591,7 +605,9 @@
           show('sweatNote', wAfter > wBefore
             ? 'You were heavier after the test than before, so you drank more than you lost. Check the weights. If they are right, drink less next time: too much fluid can be dangerous.'
         : system !== 'imperial' && wBefore > 130
-          ? 'You typed ' + wBefore + ' kg. If that is in pounds, choose the units above. The sweat rate here is then more than twice as high as yours.' : '');
+          ? 'You typed ' + wBefore + ' kg. If that is in pounds, choose the units above. The sweat rate here is then more than twice as high as yours.'
+        : fluidLossL >= 3 || +lost.toFixed(1) >= 3
+          ? (fluidLossL >= 3 ? 'That is a very high sweat rate.' : 'You lost ' + lost.toFixed(1) + '% of your weight. That is a lot.') + ' Check both weights, the units, the duration and what you drank.' : '');
 
           // In the unit of the boxes: litres stood here with "oz" behind them.
           show('fluidloss', system === 'imperial' ? (fluidLossL * 33.814).toFixed(1) : fluidLossL.toFixed(2));

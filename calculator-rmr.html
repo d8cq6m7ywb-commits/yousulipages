@@ -367,7 +367,7 @@
 
             <div class="ea-band-row" id="eaBandRow">
               <div class="ea-band" data-band="redS">
-                <span class="ea-band-name">RED-S risk</span>
+                <span class="ea-band-name">Low</span>
                 &lt; 30
               </div>
               <div class="ea-band" data-band="suboptimal">
@@ -695,7 +695,7 @@
         if (ea !== null && Number.isFinite(ea)) {
           $('outEa').textContent = ea.toFixed(1);
           let bandKey, cls, msg;
-          if (ea < 30)       { bandKey = 'redS';        cls = 'danger'; msg = 'RED-S risk, chronic under-fueling damages hormones, bone, immunity, and adaptation. Eat more, urgently.'; }
+          if (ea < 30)       { bandKey = 'redS';        cls = 'danger'; msg = 'Low for this one day. One day says little: look at a week or more, and ask a sports dietitian if it stays low.'; }
           else if (ea < 45)  { bandKey = 'suboptimal';  cls = 'warn';   msg = 'Sub-optimal, tolerable for short blocks; below this band over weeks costs adaptation and recovery.'; }
           else               { bandKey = 'optimal';     cls = 'good';   msg = 'Optimal availability, supports adaptation, recovery, and long-term performance.'; }
           const tile = document.querySelector('.rmr-calc-host .ea-band[data-band="' + bandKey + '"]');
